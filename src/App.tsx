@@ -9,6 +9,8 @@ import { Concerts } from "./screens/Concerts";
 import { Fani } from "./screens/Fani";
 import { Me } from "./screens/Me";
 import { track } from "./lib/beacon";
+import { has, KEYS } from "./lib/storage";
+import { WhatsNew } from "./components/WhatsNew";
 
 /* ═══════════════════════════════════════════════════════
    SWAIYU v2 — 4-tab shell. State lives in state/useSwaiyu.ts,
@@ -17,6 +19,8 @@ import { track } from "./lib/beacon";
 ═══════════════════════════════════════════════════════ */
 // Module-level so React 18 StrictMode's double-invoked effects still count one open per load.
 let openTracked = false;
+// Read before onboarding writes the groups key: true only for someone who used the app before this load.
+const usedBefore = has(KEYS.idols);
 
 export default function App() {
   const app = useSwaiyu();
@@ -49,6 +53,7 @@ export default function App() {
       <div style={{width:"100%",maxWidth:430,minHeight:"100vh",display:"flex",flexDirection:"column",position:"relative"}}>
         {/* Shared anchor-tinted backdrop behind ALL views (driven by bias-group color) */}
         <div style={{position:"absolute",top:0,left:0,right:0,height:240,background:`radial-gradient(ellipse at 70% -10%,${anchor}${theme === "bias" ? "40" : "18"} 0%,transparent 70%)`,pointerEvents:"none",zIndex:0}}/>
+        {tab === "home" && <WhatsNew usedBefore={usedBefore}/>}
         <div style={{flex:1,overflow:"hidden",position:"relative",zIndex:1}}>
           {tab === "home"     && <Home app={app}/>}
           {tab === "concerts" && <Concerts app={app}/>}

@@ -11,6 +11,7 @@ import { APP_NAME, THEME_NAMES, tokensFor, ink, type ThemeName } from "../theme"
 import { getIdol } from "../lib/groups";
 import { renderFanCard, shareFanCard, downscalePhoto, type CardFormat } from "../lib/fancard";
 import { track } from "../lib/beacon";
+import { APP_VERSION, FEEDBACK_EMAIL, feedbackHref } from "../lib/whatsnew";
 import { nextBirthdayFor, formatMonthDay } from "../lib/birthdays";
 import { Lbl, Disclosure, Header } from "../components/ui";
 import type { AppState } from "../state/useSwaiyu";
@@ -30,7 +31,9 @@ export function Me({app}: {app: AppState}) {
       <Disclosure/>
       <div style={{padding:"8px 20px 30px",textAlign:"center"}}>
         <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="sans" style={{display:"inline-block",padding:12,fontSize:13,color:"var(--t2)",textDecoration:"underline"}}>Privacy Policy</a>
-        <div className="sans" style={{fontSize:13,color:"var(--t2)",marginTop:6}}>{APP_NAME} · Sakred Studio</div>
+        <a href={feedbackHref()} className="sans" style={{display:"inline-block",padding:12,fontSize:13,color:"var(--t2)",textDecoration:"underline"}}>Send feedback</a>
+        <div className="sans" style={{fontSize:12,color:"var(--t3)"}}>Opens your email app, to {FEEDBACK_EMAIL}</div>
+        <div className="sans" style={{fontSize:13,color:"var(--t2)",marginTop:6}}>{APP_NAME} {APP_VERSION} · Sakred Studio</div>
       </div>
     </div>
   );

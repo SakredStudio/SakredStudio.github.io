@@ -1,7 +1,14 @@
 # Swaiyu — Play listing copy (v2, 2026-10-22)
 
+## App name (30 max)
+Swaiyu: K-pop Comeback Tracker
+
+_Sent for review in Play Console on 2026-11-26 (docs/PLAY-LISTING-TEXT-2026-11-25.md)._
+
 ## Short description (80 max)
-Comeback countdowns, your Fan Card, birthdays and concert prep for every group.
+K-pop comeback countdowns, idol birthdays and your own Fan Card. Every group.
+
+_Sent for review in Play Console on 2026-11-26 (docs/PLAY-LISTING-TEXT-2026-11-25.md)._
 
 ## Full description
 Swaiyu is the K-pop fan app for every group you stan.

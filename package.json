@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/",
     "check:birthdays": "node scripts/check-birthdays.cjs",
     "check:drops": "node scripts/check-drops.cjs",
     "deploy:workers": "node worker/deploy.mjs"
