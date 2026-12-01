@@ -1,0 +1,44 @@
+# swaiyu-go — First-party geo-routed affiliate redirect Worker.
+# Deploy from this folder: see README.md and SOUL-STEPS.md.
+name = "swaiyu-go"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+# Shared D1 database `swaiyu` (same DB as swaiyu-beacon and fandrop-ai; $0 free tier).
+[[d1_databases]]
+binding = "DB"
+database_name = "swaiyu"
+database_id = "74abedb6-5c46-4018-a026-a47639b806f2"
+
+# Native Rate Limiting binding: 120 redirects per 60 s per client IP.
+# namespace_id is unique within the account (2001 = swaiyu-beacon, 2002 = swaiyu-go).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "2002"
+simple = { limit = 120, period = 60 }
+
+# Affiliate tags & network prefixes — set via `wrangler secret put <NAME>` or
+# Cloudflare Dashboard → Workers → swaiyu-go → Settings → Variables and Secrets.
+# Never commit real keys or secrets here.
+#
+# Amazon Associates (per-country storefront tags):
+#   AMZ_TAG_US, AMZ_TAG_CA, AMZ_TAG_UK, AMZ_TAG_DE, AMZ_TAG_JP, AMZ_TAG_IN, AMZ_TAG_BR
+#
+# Direct K-pop retailers:
+#   YESASIA_AID              (YesAsia Affiliate ID)
+#   KTOWN4U_REF              (Ktown4u referral code)
+#   YESSTYLE_REWARDS_CODE    (YesStyle Rewards Code, e.g. SWAIYU)
+#   YESSTYLE_IMPACT_PREFIX   (optional Impact tracking prefix for YesStyle)
+#   COKODIVE_REF             (Cokodive referral code)
+#
+# Ticket marketplaces (Impact / Partnerize tracking link prefixes):
+#   IMPACT_VIVIDSEATS_PREFIX
+#   PARTNERIZE_STUBHUB_PREFIX
+#   IMPACT_SEATGEEK_PREFIX
+#   IMPACT_TICKETMASTER_PREFIX
+#
+# Server-side Sovrn Commerce fallback (used when a merchant has no direct tag/prefix):
+#   SOVRN_KEY
+#
+# Admin summary endpoint auth (GET /go/summary?key=...):
+#   SUMMARY_KEY
