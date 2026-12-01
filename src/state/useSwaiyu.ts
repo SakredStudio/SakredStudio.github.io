@@ -118,13 +118,14 @@ export function useSwaiyu() {
     const song = chantFormSong.trim();
     const text = chantFormText.trim();
     if (!song || !text) { pushToast("Add a song title and chant text"); return; }
-    const g = chantFormGroup ? getIdol(chantFormGroup) : undefined;
+    const groupId = chantFormGroup || myIdols[0] || "";
+    const g = groupId ? getIdol(groupId) : undefined;
     const yt = chantFormYt.trim();
     addChant({
       id: crypto.randomUUID(),
       song,
       artist: g?.name ?? "Custom",
-      idol: chantFormGroup || null,
+      idol: groupId || null,
       text,
       ytUrl: /^https?:\/\//i.test(yt) ? yt : null,
     });

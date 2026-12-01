@@ -2,7 +2,8 @@
 // never pass anything that could identify a person. The Worker (worker/beacon/) adds the
 // UTC day and the country, upserts a counter, stores nothing else. Allowed names:
 //   open · hero_tap · preorder_click · listen_click · fancard_share · fancard_download ·
-//   theme_set_night · theme_set_pastel · theme_set_bias · fani_send · ticket_click
+//   theme_set_night · theme_set_pastel · theme_set_bias · fani_send · ticket_click ·
+//   merchant_click · resale_click · merch_click · kit_click
 // Unknown names get a 400 from the Worker, so keep this list and the Worker's in sync.
 const BEACON_URL = "https://swaiyu-beacon.mihir86-mp.workers.dev/e";
 

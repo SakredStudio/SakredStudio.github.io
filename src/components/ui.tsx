@@ -22,7 +22,7 @@ export const ColorBar = ({color}: {color: string}) =>
 // per-link affiliate badges from v1.
 export const Disclosure = () =>
   <div className="sans" style={{fontSize:13,color:"var(--t2)",textAlign:"center",padding:"8px 20px 4px",lineHeight:1.5}}>
-    Some links are affiliate links. {APP_NAME} may earn a commission at no extra cost to you.
+    As an Amazon Associate and affiliate partner, {APP_NAME} may earn a commission from qualifying purchases at no extra cost to you.
   </div>;
 
 // Screen header used by every tab.
