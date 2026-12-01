@@ -1,12 +1,22 @@
-import { CONCERT_KIT } from "../data/kit";
+import { CONCERT_KIT, type KitLink } from "../data/kit";
 import { CHANT_LIBRARY } from "../data/chants";
 import { THEME, inputStyle, ink } from "../theme";
 import { getIdol, FULL_CATALOG } from "../lib/groups";
 import { getDays } from "../lib/drops";
-import { concertSearchUrl, buildTicketSearchUrl, isHttpUrl } from "../lib/affiliate";
+import { concertSearchUrl, buildTicketSearchUrl, goUrl, merchShopUrl, isHttpUrl } from "../lib/affiliate";
 import { Lbl, IdolTag, ColorBar, Disclosure, Header } from "../components/ui";
 import type { AppState } from "../state/useSwaiyu";
 import { track } from "../lib/beacon";
+
+function resolveKitHref(link: KitLink, artist?: string): string {
+  if (!link.merchant) return link.directUrl ?? "";
+  const isTicket = link.merchant === "seatgeek" || link.merchant === "vividseats";
+  let q = link.query ?? "";
+  if (link.useArtist && artist) {
+    q = isTicket ? artist : `${artist} ${q}`.trim();
+  }
+  return goUrl(link.merchant, { q, artist: link.useArtist ? artist : undefined, src: "concerts_kit" });
+}
 
 // Concerts = live ticket links per group + save-my-show + prep checklist + fanchants.
 // (v1's Events tab plus the Fan Hub › Fanchants section.)
@@ -36,8 +46,9 @@ export function Concerts({app}: {app: AppState}) {
       ) : (
         <div style={{padding:"0 20px 16px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
           {myIdolData.map(g => {
-            const tmUrl = concertSearchUrl(g.name);
-            const resaleUrl = buildTicketSearchUrl("stubhub", g.name);
+            const tmUrl = concertSearchUrl(g.name, "concerts_grid");
+            const stubhubUrl = buildTicketSearchUrl("stubhub", g.name, "concerts_resale");
+            const vividUrl = buildTicketSearchUrl("vivid seats", g.name, "concerts_resale");
             return (
               <div key={g.id} style={{borderRadius:18,background:`${g.color}14`,border:`1px solid ${g.color}28`,padding:"14px 13px",display:"flex",flexDirection:"column",gap:10}}>
                 <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
@@ -47,14 +58,21 @@ export function Concerts({app}: {app: AppState}) {
                     <div className="sans" style={{fontSize:12,color:"var(--t2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{g.fandom}</div>
                   </div>
                 </div>
-                <a href={tmUrl} target="_blank" rel="noopener noreferrer" onClick={() => track("ticket_click")}>
-                  <button className="tap" style={{width:"100%",padding:"12px",borderRadius:12,border:"none",background:buyGradient,color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer",boxShadow:`0 5px 16px ${THEME.accent}44`}}>Find tickets ↗</button>
+                <a href={tmUrl} target="_blank" rel="noopener sponsored" className="tap" onClick={() => track("ticket_click")} style={{display:"block",width:"100%",padding:"12px",borderRadius:12,border:"none",background:buyGradient,color:"#fff",fontSize:12,fontWeight:700,textAlign:"center",textDecoration:"none",boxShadow:`0 5px 16px ${THEME.accent}44`}}>
+                  Find tickets ↗
                 </a>
-                {isHttpUrl(resaleUrl) && (
-                  <a href={resaleUrl} target="_blank" rel="noopener noreferrer" style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:44,padding:"8px 0"}}>
-                    <span className="mono" style={{fontSize:13,fontWeight:700,color:ink(g.color)}}>Check resale ↗</span>
-                  </a>
-                )}
+                <div style={{display:"flex",gap:6}}>
+                  {isHttpUrl(stubhubUrl) && (
+                    <a href={stubhubUrl} target="_blank" rel="noopener sponsored" className="tap mono" onClick={() => track("resale_click")} style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",minHeight:40,padding:"6px 4px",borderRadius:10,background:"var(--surface)",border:"1px solid var(--border)",fontSize:11,fontWeight:700,color:ink(g.color),textDecoration:"none"}}>
+                      StubHub ↗
+                    </a>
+                  )}
+                  {isHttpUrl(vividUrl) && (
+                    <a href={vividUrl} target="_blank" rel="noopener sponsored" className="tap mono" onClick={() => track("resale_click")} style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",minHeight:40,padding:"6px 4px",borderRadius:10,background:"var(--surface)",border:"1px solid var(--border)",fontSize:11,fontWeight:700,color:ink(g.color),textDecoration:"none"}}>
+                      Vivid Seats ↗
+                    </a>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -95,11 +113,16 @@ export function Concerts({app}: {app: AppState}) {
           </div>
 
           <div style={{padding:"13px 16px",borderBottom:"1px solid var(--divider)"}}>
-            <div style={{fontSize:13,fontWeight:700,marginBottom:8}}>🌐 Official Merch</div>
-            <div style={{display:"flex",gap:7}}>
-              {["Weverse","Ktown4u"].map(shop => (
-                <a key={shop} href={shop === "Weverse" ? "https://weverse.io" : "https://ktown4u.com"} target="_blank" rel="noopener noreferrer" style={{flex:1}}>
-                  <button className="tap" style={{width:"100%",padding:"12px",borderRadius:12,border:"1px solid var(--border)",background:"var(--surface)",color:"var(--t2)",fontSize:12,cursor:"pointer"}}>{shop} ↗</button>
+            <div style={{fontSize:13,fontWeight:700,marginBottom:8}}>🌐 Official &amp; Fan Merch</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
+              {[
+                {label:"Ktown4u",href:merchShopUrl("ktown4u","concerts_merch",idol?.name ? `${idol.name}` : ""),sponsored:true},
+                {label:"YesAsia",href:merchShopUrl("yesasia","concerts_merch",idol?.name ? `${idol.name} merch` : "kpop merch"),sponsored:true},
+                {label:"Amazon",href:merchShopUrl("amazon","concerts_merch",idol?.name ? `${idol.name} kpop merch` : "kpop concert merch"),sponsored:true},
+                {label:"Weverse",href:"https://weverse.io",sponsored:false},
+              ].map(shop => (
+                <a key={shop.label} href={shop.href} target="_blank" rel={shop.sponsored ? "noopener sponsored" : "noopener noreferrer"} className="tap" onClick={() => { if (shop.sponsored) track("merch_click"); }} style={{display:"block",width:"100%",padding:"12px",borderRadius:12,border:"1px solid var(--border)",background:"var(--surface)",color:"var(--t2)",fontSize:12,fontWeight:700,textAlign:"center",textDecoration:"none"}}>
+                  {shop.label} ↗
                 </a>
               ))}
             </div>
@@ -128,10 +151,17 @@ export function Concerts({app}: {app: AppState}) {
                       </div>
                       <div style={{flex:1}}>
                         <div className="sans" style={{fontSize:13,color:done ? "var(--t3)" : "var(--t1)",textDecoration:done ? "line-through" : "none",lineHeight:1.4}}>{item.t}</div>
-                        {item.aff && (
-                          <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{display:"inline-flex"}}>
-                            <div style={{marginTop:4,display:"inline-flex",gap:4,alignItems:"center",minHeight:44,padding:"10px 0",fontSize:13,fontWeight:700,color:ink(phase.color)}}>{item.tag} ↗</div>
-                          </a>
+                        {item.links && item.links.length > 0 && (
+                          <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:6}}>
+                            {item.links.map(link => {
+                              const href = resolveKitHref(link, idol?.name);
+                              return (
+                                <a key={link.tag} href={href} target="_blank" rel={link.sponsored ? "noopener sponsored" : "noopener noreferrer"} onClick={e => { e.stopPropagation(); if (link.sponsored) track("kit_click"); }} style={{display:"inline-flex",alignItems:"center",gap:4,minHeight:36,padding:"6px 10px",borderRadius:10,background:"var(--surface)",border:"1px solid var(--border)",fontSize:12,fontWeight:700,color:ink(phase.color),textDecoration:"none"}}>
+                                  {link.tag} ↗
+                                </a>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -220,8 +250,8 @@ function Fanchants({app}: {app: AppState}) {
                       )}
                       {fc.text && <div className="sans" style={{fontSize:13,color:"var(--t2)",lineHeight:1.7,marginBottom:12,marginTop:(!fc.guide && !fc.aiGenerated) ? 10 : 0,whiteSpace:"pre-wrap"}}>{fc.text}</div>}
                       {fc.ytUrl && (
-                        <a href={fc.ytUrl} target="_blank" rel="noopener noreferrer">
-                          <button className="tap" style={{width:"100%",padding:"12px",borderRadius:12,border:`1px solid ${color}28`,background:`${color}0e`,color:color,fontSize:12,cursor:"pointer",marginBottom:8}}>▶ Fanchant Video on YouTube</button>
+                        <a href={fc.ytUrl} target="_blank" rel="noopener noreferrer" className="tap" style={{display:"block",width:"100%",padding:"12px",borderRadius:12,border:`1px solid ${color}28`,background:`${color}0e`,color:color,fontSize:12,fontWeight:700,textAlign:"center",textDecoration:"none",marginBottom:8}}>
+                          ▶ Fanchant Video on YouTube
                         </a>
                       )}
                       <button className="tap" onClick={() => removeChant(fc.id)} style={{width:"100%",padding:"12px",borderRadius:12,border:"1px solid rgba(239,68,68,.22)",background:"rgba(239,68,68,.08)",color:"var(--live)",fontSize:12,cursor:"pointer"}}>Remove from My Chants</button>

@@ -10,6 +10,7 @@ import { BUDGET_TIPS } from "../data/tips";
 import { APP_NAME, THEME_NAMES, tokensFor, ink, type ThemeName } from "../theme";
 import { getIdol } from "../lib/groups";
 import { renderFanCard, shareFanCard, downscalePhoto, type CardFormat } from "../lib/fancard";
+import { merchShopUrl } from "../lib/affiliate";
 import { track } from "../lib/beacon";
 import { APP_VERSION, FEEDBACK_EMAIL, feedbackHref } from "../lib/whatsnew";
 import { nextBirthdayFor, formatMonthDay } from "../lib/birthdays";
@@ -181,24 +182,27 @@ function Merch() {
   return (
     <Section title="🛍 Merch Shops">
       <div style={{display:"flex",flexDirection:"column",gap:10}}>
-        {MERCH_SHOPS.map((s, i) => (
-          <a key={i} href={s.url} target="_blank" rel="noopener noreferrer">
-            <div className="card tap fade" style={{animationDelay:`${i*.04}s`,padding:"14px 15px"}}>
-              <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
-                <div style={{width:44,height:44,borderRadius:12,background:`${s.color}18`,border:`1px solid ${s.color}28`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>🛍</div>
-                <div style={{flex:1}}>
-                  <div style={{display:"flex",gap:7,alignItems:"center",marginBottom:3,flexWrap:"wrap"}}>
-                    <span style={{fontSize:16,fontWeight:700}}>{s.name}</span>
-                    <span style={{fontSize:12,padding:"2px 8px",borderRadius:18,background:`${s.color}18`,color:ink(s.color),fontWeight:700}}>{s.tag}</span>
+        {MERCH_SHOPS.map((s, i) => {
+          const href = s.merchant ? merchShopUrl(s.merchant, "me_merch", s.query ?? "") : s.url;
+          return (
+            <a key={s.name} href={href} target="_blank" rel={s.sponsored ? "noopener sponsored" : "noopener noreferrer"} onClick={() => { if (s.sponsored) track("merch_click"); }} style={{textDecoration:"none",color:"inherit"}}>
+              <div className="card tap fade" style={{animationDelay:`${i*.04}s`,padding:"14px 15px"}}>
+                <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
+                  <div style={{width:44,height:44,borderRadius:12,background:`${s.color}18`,border:`1px solid ${s.color}28`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>🛍</div>
+                  <div style={{flex:1}}>
+                    <div style={{display:"flex",gap:7,alignItems:"center",marginBottom:3,flexWrap:"wrap"}}>
+                      <span style={{fontSize:16,fontWeight:700}}>{s.name}</span>
+                      <span style={{fontSize:12,padding:"2px 8px",borderRadius:18,background:`${s.color}18`,color:ink(s.color),fontWeight:700}}>{s.tag}</span>
+                    </div>
+                    <div className="sans" style={{fontSize:12,color:"var(--t2)",lineHeight:1.55,marginBottom:5}}>{s.desc}</div>
+                    <div style={{fontSize:12,color:"var(--good)"}}>{s.price}</div>
                   </div>
-                  <div className="sans" style={{fontSize:12,color:"var(--t2)",lineHeight:1.55,marginBottom:5}}>{s.desc}</div>
-                  <div style={{fontSize:12,color:"var(--good)"}}>{s.price}</div>
+                  <div style={{fontSize:16,color:"var(--t2)"}}>↗</div>
                 </div>
-                <div style={{fontSize:16,color:"var(--t2)"}}>↗</div>
               </div>
-            </div>
-          </a>
-        ))}
+            </a>
+          );
+        })}
       </div>
     </Section>
   );

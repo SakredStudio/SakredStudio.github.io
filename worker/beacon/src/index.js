@@ -31,6 +31,10 @@ const EVENTS = new Set([
   "theme_set_bias",
   "fani_send",
   "ticket_click",
+  "merchant_click",
+  "resale_click",
+  "merch_click",
+  "kit_click",
 ]);
 
 const SUMMARY_DAYS = 30;

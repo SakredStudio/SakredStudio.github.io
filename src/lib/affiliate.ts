@@ -1,35 +1,119 @@
-// Outbound commerce links. The global vglnk.js script (index.html) rewrites these at
-// click time for affiliate credit; nothing here needs a key.
+// Outbound commerce links — routed through our first-party geo-routed Cloudflare Worker
+// (`worker/go/` → `/go/:merchant`) so links are adblock-proof, zero-JS-race, and
+// hot-swappable without rebuilding the app or TWA.
+// The global vglnk.js script (index.html) remains only as a passive fallback.
 
-// Ticket provider (case-insensitive) → that provider's search-results URL for the
-// given artist, so "Check resale" lands on the artist's listings.
-const TICKET_SEARCH_TEMPLATES: Record<string, string> = {
-  "vivid seats": "https://www.vividseats.com/search?searchTerm={q}",
-  "stubhub": "https://www.stubhub.com/secure/Search?q={q}",
-};
-export function buildTicketSearchUrl(provider: string, query: string): string | null {
-  if (typeof provider !== "string" || typeof query !== "string") return null;
-  const tpl = TICKET_SEARCH_TEMPLATES[provider.trim().toLowerCase()];
-  if (!tpl) return null;
-  return tpl.replace("{q}", encodeURIComponent(query));
+export type MerchantId =
+  | "amazon"
+  | "yesasia"
+  | "ktown4u"
+  | "yesstyle"
+  | "vividseats"
+  | "stubhub"
+  | "seatgeek"
+  | "ticketmaster"
+  | "cokodive";
+
+export interface StoreLink {
+  label: string;
+  merchant: MerchantId;
+  href: string;
 }
 
-// Live, never-stale concert lookup: deep-link straight into Ticketmaster's search for a
-// followed group. Every current date (incl. ones a static list would miss) shows there.
-export const concertSearchUrl = (group: string): string =>
-  `https://www.ticketmaster.com/search?q=${encodeURIComponent(group)}`;
+const DEFAULT_GO_BASE = "https://swaiyu-go.mihir86-mp.workers.dev/go";
+
+function resolveGoBase(): string {
+  try {
+    const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+    const custom = env?.VITE_GO_BASE_URL?.trim();
+    if (custom && /^https?:\/\//i.test(custom)) return custom.replace(/\/+$/, "");
+  } catch { /* non-Vite runtime (e.g. node --test) */ }
+  return DEFAULT_GO_BASE;
+}
+
+export const GO_BASE_URL: string = resolveGoBase();
+
+/**
+ * Build a first-party `/go/:merchant` redirect URL with sanitized query + placement attribution.
+ */
+export function goUrl(
+  merchant: MerchantId,
+  opts: { q?: string; artist?: string; src?: string } = {},
+  baseUrl: string = GO_BASE_URL,
+): string {
+  const params = new URLSearchParams();
+  const q = opts.q?.trim();
+  const artist = opts.artist?.trim();
+  const src = opts.src?.trim();
+  if (q) params.set("q", q);
+  if (artist) params.set("artist", artist);
+  if (src) params.set("src", src);
+  const qs = params.toString();
+  return `${baseUrl.replace(/\/+$/, "")}/${merchant}${qs ? `?${qs}` : ""}`;
+}
+
+/**
+ * Direct merchant URL fallback (used for reference / offline inspection).
+ */
+export function directMerchantUrl(merchant: MerchantId, query = ""): string {
+  const q = query.trim();
+  switch (merchant) {
+    case "amazon":       return `https://www.amazon.com/s?k=${encodeURIComponent(q || "kpop")}`;
+    case "yesasia":      return `https://www.yesasia.com/global/search/${encodeURIComponent(q || "kpop")}/0-0-0-q.${encodeURIComponent(q || "kpop")}_bpt.48-en/list.html`;
+    case "ktown4u":      return q ? `https://www.ktown4u.com/search?keyword=${encodeURIComponent(q)}` : "https://www.ktown4u.com/";
+    case "yesstyle":     return q ? `https://www.yesstyle.com/en/list.html?q=${encodeURIComponent(q)}` : "https://www.yesstyle.com/en/home.html";
+    case "vividseats":   return q ? `https://www.vividseats.com/search?searchTerm=${encodeURIComponent(q)}` : "https://www.vividseats.com/concerts";
+    case "stubhub":      return q ? `https://www.stubhub.com/find/s/?q=${encodeURIComponent(q)}` : "https://www.stubhub.com/";
+    case "seatgeek":     return q ? `https://seatgeek.com/search?search=${encodeURIComponent(q)}` : "https://seatgeek.com/";
+    case "ticketmaster": return q ? `https://www.ticketmaster.com/search?q=${encodeURIComponent(q)}` : "https://www.ticketmaster.com/";
+    case "cokodive":     return q ? `https://www.cokodive.com/search?q=${encodeURIComponent(q)}` : "https://www.cokodive.com/";
+  }
+}
+
+const TICKET_PROVIDER_MAP: Record<string, MerchantId> = {
+  "vivid seats": "vividseats",
+  "vividseats": "vividseats",
+  "stubhub": "stubhub",
+  "seatgeek": "seatgeek",
+  "ticketmaster": "ticketmaster",
+};
+
+// Ticket provider (case-insensitive) → geo-routed /go/ redirect for the artist's listings.
+export function buildTicketSearchUrl(provider: string, query: string, src = "concerts_resale"): string | null {
+  if (typeof provider !== "string" || typeof query !== "string") return null;
+  const merchant = TICKET_PROVIDER_MAP[provider.trim().toLowerCase()];
+  if (!merchant) return null;
+  const q = query.trim();
+  return goUrl(merchant, { q, artist: q, src });
+}
+
+// Live, never-stale concert lookup: deep-link straight into Ticketmaster's search for a followed group.
+export const concertSearchUrl = (group: string, src = "concerts_grid"): string =>
+  goUrl("ticketmaster", { q: group, artist: group, src });
 
 export const isHttpUrl = (u: unknown): u is string =>
   typeof u === "string" && /^https?:\/\//i.test(u);
 
-// Album pre-order / purchase search. Ktown4u is the pre-order shop fans already use (POB
-// photocards, group orders) and its search page answers 200 for `?keyword=`; YesStyle is
-// the fallback for the "Buy album" link on released titles. Both are in the Sovrn network.
 // Titles like "Looks Can Kill (pre-release)" or "Prologue Single (title TBA)" would poison a
 // shop search, so parentheticals are dropped and a TBA title falls back to the artist alone.
-const searchTerm = (artist: string, title: string): string =>
-  /tba/i.test(title) ? artist : `${artist} ${title.replace(/\(.*?\)/g, "")}`.replace(/\s+/g, " ").trim();
-export const preorderUrl = (artist: string, title: string): string =>
-  `https://www.ktown4u.com/search?keyword=${encodeURIComponent(searchTerm(artist, title))}`;
-export const albumSearchUrl = (artist: string, title: string): string =>
-  `https://www.yesstyle.com/en/list.html?q=${encodeURIComponent(searchTerm(artist, title) + " album")}`;
+export const albumSearchTerm = (artist: string, title: string): string =>
+  /tba/i.test(title) ? artist.trim() : `${artist} ${title.replace(/\(.*?\)/g, "")}`.replace(/\s+/g, " ").trim();
+
+export const preorderUrl = (artist: string, title: string, src = "home_drop"): string =>
+  goUrl("ktown4u", { q: albumSearchTerm(artist, title), artist, src });
+
+export const albumSearchUrl = (artist: string, title: string, src = "home_drop"): string =>
+  goUrl("yesasia", { q: `${albumSearchTerm(artist, title)} album`, artist, src });
+
+// Multi-store high-converting pills for both pre-order and released albums.
+export function albumStoreLinks(artist: string, title: string, src = "home_drop"): StoreLink[] {
+  const term = albumSearchTerm(artist, title);
+  return [
+    { label: "Ktown4u ↗", merchant: "ktown4u", href: goUrl("ktown4u", { q: term, artist, src }) },
+    { label: "YesAsia ↗", merchant: "yesasia", href: goUrl("yesasia", { q: `${term} album`, artist, src }) },
+    { label: "Amazon ↗",  merchant: "amazon",  href: goUrl("amazon",  { q: `${term} kpop album`, artist, src }) },
+  ];
+}
+
+export const merchShopUrl = (merchant: MerchantId, src = "me_merch", query = ""): string =>
+  goUrl(merchant, { q: query, src });

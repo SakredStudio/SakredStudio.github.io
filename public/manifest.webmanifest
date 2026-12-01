@@ -1,7 +1,7 @@
 {
   "name": "Swaiyu",
   "short_name": "Swaiyu",
-  "description": "Your K-pop fan super app — concerts, drops, style, and FANI.",
+  "description": "Your K-pop fan super app — concerts, drops, fanchants, and FANI.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

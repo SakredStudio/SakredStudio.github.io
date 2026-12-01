@@ -2,10 +2,10 @@ import { type Drop } from "../data/drops";
 import { APP_NAME, ink } from "../theme";
 import { getIdol } from "../lib/groups";
 import { getDays, liveDrops, type DropStatus } from "../lib/drops";
-import { preorderUrl, albumSearchUrl } from "../lib/affiliate";
+import { albumStoreLinks } from "../lib/affiliate";
 import { track } from "../lib/beacon";
 import { todaysBirthdays, upcomingBirthdays, formatMonthDay } from "../lib/birthdays";
-import { Lbl, IdolTag, ColorBar } from "../components/ui";
+import { Lbl, IdolTag, ColorBar, Disclosure } from "../components/ui";
 import type { AppState } from "../state/useSwaiyu";
 
 type Live = { item: Drop; status: DropStatus };
@@ -99,6 +99,7 @@ export function Home({app}: {app: AppState}) {
           </div>
         ) : all.map((live, i) => <DropCard key={dropId(live.item)} live={live} index={i} mine={!!live.item.idol && myIdols.includes(live.item.idol)}/>)}
       </div>
+      <Disclosure/>
     </div>
   );
 }
@@ -156,6 +157,8 @@ function DropHero({live, onTap}: {live: Live; onTap: () => void}) {
   const idol = d.idol ? getIdol(d.idol) : null;
   const c = idol?.color ?? "#7c3aed";
   const n = status.days;
+  const stores = albumStoreLinks(d.artist, d.title, "home_hero");
+  const [primaryStore, ...otherStores] = stores;
   return (
     <div className="tap shimmer fade" onClick={onTap} style={{margin:"0 20px 14px",borderRadius:20,background:`linear-gradient(135deg,${c}26,rgba(255,255,255,.03))`,border:`1px solid ${c}40`,padding:"18px 20px",overflow:"hidden",position:"relative"}}>
       <div style={{position:"absolute",top:-30,right:-30,width:140,height:140,borderRadius:"50%",background:`${c}14`}}/>
@@ -172,11 +175,24 @@ function DropHero({live, onTap}: {live: Live; onTap: () => void}) {
       </div>
       <div style={{fontSize:18,fontWeight:700,marginBottom:2}}>{d.title}</div>
       <div style={{fontSize:13,color:"var(--t2)",marginBottom:14}}>{d.artist} · {d.type} · {d.date}</div>
-      <a href={preorderUrl(d.artist, d.title)} target="_blank" rel="noopener noreferrer" style={{display:"inline-flex"}} onClick={e => { e.stopPropagation(); track("preorder_click"); }}>
-        <div className="tap" style={{display:"inline-flex",alignItems:"center",gap:6,padding:"12px 18px",minHeight:44,borderRadius:12,background:ink(c),color:"#fff",fontSize:14,fontWeight:700,boxShadow:`0 6px 20px ${c}55`}}>Pre-order ↗</div>
-      </a>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+        <a href={primaryStore.href} target="_blank" rel="noopener sponsored" className="tap" onClick={e => { e.stopPropagation(); track("preorder_click"); }} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"12px 18px",minHeight:44,borderRadius:12,background:ink(c),color:"#fff",fontSize:14,fontWeight:700,textDecoration:"none",boxShadow:`0 6px 20px ${c}55`}}>
+          Pre-order · Ktown4u ↗
+        </a>
+        {otherStores.map(s => (
+          <a key={s.merchant} href={s.href} target="_blank" rel="noopener sponsored" className="tap" onClick={e => { e.stopPropagation(); track("merchant_click"); }} style={{display:"inline-flex",alignItems:"center",padding:"10px 13px",minHeight:44,borderRadius:12,background:"var(--surface)",border:"1px solid var(--border)",color:"var(--t1)",fontSize:13,fontWeight:700,textDecoration:"none"}}>
+            {s.label}
+          </a>
+        ))}
+      </div>
     </div>
   );
+}
+
+function formatLocalDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return iso;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toDateString();
 }
 
 function ConcertHero({app, days}: {app: AppState; days: number}) {
@@ -194,7 +210,7 @@ function ConcertHero({app, days}: {app: AppState; days: number}) {
         <div style={{fontSize:14,color:"var(--t2)",marginBottom:10}}>{days === 1 ? "day to go" : "days to go"}</div>
       </div>
       <div style={{fontSize:18,fontWeight:700,marginBottom:2}}>{g?.name ?? "My Concert"} {g?.emoji ?? "🎵"}</div>
-      <div style={{fontSize:13,color:"var(--t2)"}}>{where || new Date(savedEvent.date).toDateString()}</div>
+      <div style={{fontSize:13,color:"var(--t2)"}}>{where || formatLocalDate(savedEvent.date)}</div>
       {days <= 14 && <div style={{marginTop:12,display:"inline-flex",gap:6,alignItems:"center",padding:"8px 14px",borderRadius:20,background:"rgba(239,68,68,.12)",border:"1px solid rgba(239,68,68,.22)",color:"var(--live)",fontSize:13,fontWeight:700}}><div className="live-dot"/> Prep kit time</div>}
     </div>
   );
@@ -204,12 +220,8 @@ function DropCard({live, index, mine}: {live: Live; index: number; mine: boolean
   const { item: d, status } = live;
   const idol = d.idol ? getIdol(d.idol) : null;
   const c = idol?.color ?? "#6b7280";
-  const primary = status.upcoming
-    ? { label: "Pre-order ↗", href: preorderUrl(d.artist, d.title), ev: "preorder_click" }
-    : { label: "Listen ↗", href: d.ytUrl ?? albumSearchUrl(d.artist, d.title), ev: "listen_click" };
-  const secondary = status.upcoming
-    ? (d.ytUrl ? { label: "Teasers ↗", href: d.ytUrl, ev: "listen_click" } : null)
-    : { label: "Buy album ↗", href: albumSearchUrl(d.artist, d.title), ev: "preorder_click" };
+  const stores = albumStoreLinks(d.artist, d.title, status.upcoming ? "home_preorder" : "home_released");
+  const [ktown, ...moreStores] = stores;
   return (
     <div id={dropId(d)} className="card fade" style={{animationDelay:`${index*.04}s`,overflow:"hidden",border:mine ? `1px solid ${c}40` : undefined}}>
       <ColorBar color={c}/>
@@ -226,14 +238,36 @@ function DropCard({live, index, mine}: {live: Live; index: number; mine: boolean
             <div style={{fontSize:13,color:"var(--t2)"}}>{d.artist} · {d.type} · {d.date}</div>
           </div>
         </div>
-        <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-          <a href={primary.href} target="_blank" rel="noopener noreferrer" style={{display:"inline-flex"}} onClick={() => track(primary.ev)}>
-            <div className="tap" style={{display:"inline-flex",alignItems:"center",padding:"10px 16px",minHeight:44,borderRadius:12,background:status.upcoming ? ink(c) : `${c}22`,color:status.upcoming ? "#fff" : (idol ? ink(c) : "var(--t1)"),fontSize:14,fontWeight:700}}>{primary.label}</div>
-          </a>
-          {secondary && (
-            <a href={secondary.href} target="_blank" rel="noopener noreferrer" style={{display:"inline-flex"}} onClick={() => track(secondary.ev)}>
-              <div className="tap" style={{display:"inline-flex",alignItems:"center",padding:"10px 12px",minHeight:44,borderRadius:12,color:"var(--t2)",fontSize:13,fontWeight:700}}>{secondary.label}</div>
-            </a>
+        <div style={{display:"flex",gap:7,alignItems:"center",flexWrap:"wrap"}}>
+          {status.upcoming ? (
+            <>
+              <a href={ktown.href} target="_blank" rel="noopener sponsored" className="tap" onClick={() => track("preorder_click")} style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",minHeight:44,borderRadius:12,background:ink(c),color:"#fff",fontSize:13,fontWeight:700,textDecoration:"none"}}>
+                Pre-order · Ktown4u ↗
+              </a>
+              {moreStores.map(s => (
+                <a key={s.merchant} href={s.href} target="_blank" rel="noopener sponsored" className="tap" onClick={() => track("merchant_click")} style={{display:"inline-flex",alignItems:"center",padding:"10px 12px",minHeight:44,borderRadius:12,background:"var(--surface)",border:"1px solid var(--border)",color:"var(--t1)",fontSize:12,fontWeight:700,textDecoration:"none"}}>
+                  {s.label}
+                </a>
+              ))}
+              {d.ytUrl && (
+                <a href={d.ytUrl} target="_blank" rel="noopener noreferrer" className="tap" onClick={() => track("listen_click")} style={{display:"inline-flex",alignItems:"center",padding:"10px 10px",minHeight:44,borderRadius:12,color:"var(--t2)",fontSize:12,fontWeight:700,textDecoration:"none"}}>
+                  Teasers ↗
+                </a>
+              )}
+            </>
+          ) : (
+            <>
+              {d.ytUrl && (
+                <a href={d.ytUrl} target="_blank" rel="noopener noreferrer" className="tap" onClick={() => track("listen_click")} style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",minHeight:44,borderRadius:12,background:`${c}22`,color:idol ? ink(c) : "var(--t1)",fontSize:13,fontWeight:700,textDecoration:"none"}}>
+                  Listen ↗
+                </a>
+              )}
+              {stores.map(s => (
+                <a key={s.merchant} href={s.href} target="_blank" rel="noopener sponsored" className="tap" onClick={() => track("merchant_click")} style={{display:"inline-flex",alignItems:"center",padding:"10px 11px",minHeight:44,borderRadius:12,background:"var(--surface)",border:"1px solid var(--border)",color:"var(--t2)",fontSize:12,fontWeight:700,textDecoration:"none"}}>
+                  {s.label}
+                </a>
+              ))}
+            </>
           )}
           <span style={{marginLeft:"auto",fontSize:12,padding:"6px 10px",borderRadius:18,background:status.upcoming ? "var(--surface)" : `${c}14`,color:status.upcoming ? "var(--t2)" : ink(c),fontWeight:700}}>{status.label}</span>
         </div>
