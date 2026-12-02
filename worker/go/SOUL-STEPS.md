@@ -24,8 +24,14 @@ cd C:\sakred-os\projects\k-pop-fiesta\worker\beacon
 npx wrangler deploy
 ```
 
-## 4. Enable `/go` routing in the web app build (after deploy)
-By default the site links directly to merchants so it works with no worker deployed. Once `swaiyu-go` is live and reachable at `/go/health`, build with `VITE_GO_BASE_URL` set (for example `VITE_GO_BASE_URL=https://swaiyu-go.mihir86-mp.workers.dev/go npm run build`).
+## 4. Turn on `/go` routing for the live site (after deploy)
+By default the site links straight to the shops, so it works with no worker deployed. The live site is built by GitHub (the "Deploy to GitHub Pages" workflow), not on this PC, so a local build changes nothing. Once `swaiyu-go` answers at `/go/health`:
+
+1. On GitHub open the SakredStudio.github.io repository → Settings → Secrets and variables → Actions → Variables tab → New repository variable.
+2. Name: `VITE_GO_BASE_URL`. Value: `https://swaiyu-go.mihir86-mp.workers.dev/go`.
+3. Actions → Deploy to GitHub Pages → Run workflow (or push any change to main).
+
+To turn it off again, delete the variable and run the workflow once more.
 
 ## 5. Plug in Affiliate Tags / Secrets (zero app rebuild needed!)
 Set whichever affiliate accounts are approved — you can add or rotate these anytime:
