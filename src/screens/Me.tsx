@@ -194,8 +194,8 @@ function Merch() {
                       <span style={{fontSize:16,fontWeight:700}}>{s.name}</span>
                       <span style={{fontSize:12,padding:"2px 8px",borderRadius:18,background:`${s.color}18`,color:ink(s.color),fontWeight:700}}>{s.tag}</span>
                     </div>
-                    <div className="sans" style={{fontSize:12,color:"var(--t2)",lineHeight:1.55,marginBottom:5}}>{s.desc}</div>
-                    <div style={{fontSize:12,color:"var(--good)"}}>{s.price}</div>
+                    <div className="sans" style={{fontSize:12,color:"var(--t2)",lineHeight:1.55,marginBottom:s.price ? 5 : 0}}>{s.desc}</div>
+                    {s.price && <div style={{fontSize:12,color:"var(--good)"}}>{s.price}</div>}
                   </div>
                   <div style={{fontSize:16,color:"var(--t2)"}}>↗</div>
                 </div>

@@ -24,7 +24,10 @@ cd C:\sakred-os\projects\k-pop-fiesta\worker\beacon
 npx wrangler deploy
 ```
 
-## 4. Plug in Affiliate Tags / Secrets (zero app rebuild needed!)
+## 4. Enable `/go` routing in the web app build (after deploy)
+By default the site links directly to merchants so it works with no worker deployed. Once `swaiyu-go` is live and reachable at `/go/health`, build with `VITE_GO_BASE_URL` set (for example `VITE_GO_BASE_URL=https://swaiyu-go.mihir86-mp.workers.dev/go npm run build`).
+
+## 5. Plug in Affiliate Tags / Secrets (zero app rebuild needed!)
 Set whichever affiliate accounts are approved — you can add or rotate these anytime:
 
 ```powershell
@@ -59,8 +62,8 @@ npx wrangler secret put SOVRN_KEY
 npx wrangler secret put SUMMARY_KEY
 ```
 
-## 5. Weekly `public/drops.json` Check
-`public/drops.json` was refreshed for Dec 2026 – Jan 2027 so Home immediately shows live `Pre-order ↗` CTAs. On your next weekly drops refresh, verify exact release dates/sources against Soompi / Korea Herald / Korea Times and run:
+## 6. Weekly `public/drops.json` Check
+Every row in `public/drops.json` must cite a real article source URL (no category/section pages). Verify with:
 ```powershell
 npm run check:drops
 ```

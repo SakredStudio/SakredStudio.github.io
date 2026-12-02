@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MERCHANTS, resolveRedirect, sanitizeQuery, sanitizePlacement, normalizeCountry } from "../src/router.js";
+import { MERCHANTS, PLACEMENTS, resolveRedirect, wrapPartnerize, sanitizeQuery, sanitizePlacement, normalizeCountry } from "../src/router.js";
 import worker from "../src/index.js";
 
 test("MERCHANTS allowlist contains all 9 expected merchants", () => {
@@ -123,10 +123,30 @@ test("ticket merchants (vividseats, stubhub, seatgeek, ticketmaster) route & wra
     country: "CA",
     env: { PARTNERIZE_STUBHUB_PREFIX: "https://stubhub.prf.hn/click/camref:abc/destination:" },
   });
-  // Ends with `:` (not =/?/&) so appends ?u=
   assert.equal(
     shCA.destination,
-    `https://stubhub.prf.hn/click/camref:abc/destination:?u=${encodeURIComponent("https://www.stubhub.ca/find/s/?q=BTS")}`
+    `https://stubhub.prf.hn/click/camref:abc/destination:${encodeURIComponent("https://www.stubhub.ca/find/s/?q=BTS")}`
+  );
+
+  // Bare Partnerize camref and base URL inject /pubref:<placement>/destination:<encoded>
+  const shCamref = resolveRedirect({
+    merchant: "stubhub",
+    q: "BTS",
+    src: "concerts_resale",
+    country: "US",
+    env: { PARTNERIZE_STUBHUB_PREFIX: "1011lA4bc" },
+  });
+  assert.equal(
+    shCamref.destination,
+    `https://prf.hn/click/camref:1011lA4bc/pubref:concerts_resale/destination:${encodeURIComponent("https://www.stubhub.com/find/s/?q=BTS")}`
+  );
+
+  const shBase = wrapPartnerize("https://www.stubhub.com/find/s/?q=IVE", "PARTNERIZE_STUBHUB_PREFIX", {
+    PARTNERIZE_STUBHUB_PREFIX: "https://prf.hn/click/camref:1011lA4bc",
+  }, "concerts_grid");
+  assert.equal(
+    shBase,
+    `https://prf.hn/click/camref:1011lA4bc/pubref:concerts_grid/destination:${encodeURIComponent("https://www.stubhub.com/find/s/?q=IVE")}`
   );
 
   const shUK = resolveRedirect({ merchant: "stubhub", q: "TWICE", country: "GB", env: {} });
@@ -151,22 +171,32 @@ test("open-redirect protection: rejects unknown merchants and ignores raw URL pa
   assert.equal(new URL(res.destination).hostname, "www.amazon.com");
 });
 
-test("sanitizers trim control characters, cap lengths, and normalize placement/country", () => {
+test("sanitizers trim control characters, cap lengths, allowlist placement, and normalize country", () => {
   assert.equal(sanitizeQuery("  BTS\r\n\tLive  "), "BTS Live");
   assert.equal(sanitizeQuery("a".repeat(300)).length, 160);
-  assert.equal(sanitizePlacement("Home Hero!@#"), "home_hero");
+  for (const p of PLACEMENTS) {
+    assert.equal(sanitizePlacement(`  ${p.toUpperCase()}  `), p);
+  }
+  assert.equal(sanitizePlacement("Home Hero!@#"), "unknown");
+  assert.equal(sanitizePlacement("injected_campaign"), "unknown");
   assert.equal(sanitizePlacement(""), "unknown");
+  assert.equal(sanitizePlacement(null), "unknown");
   assert.equal(normalizeCountry("ca"), "CA");
   assert.equal(normalizeCountry("invalid"), "XX");
 });
 
-test("worker fetch: /go/health returns ok + merchants", async () => {
+test("worker fetch: /go/health returns ok + merchants with CORS and handles OPTIONS", async () => {
   const res = await worker.fetch(new Request("https://swaiyu-go.example.workers.dev/go/health"), {});
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.merchants.length, 9);
+
+  const preflight = await worker.fetch(new Request("https://swaiyu-go.example.workers.dev/go/health", { method: "OPTIONS" }), {});
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "*");
 });
 
 test("worker fetch: /go/:merchant returns 302 with headers and logs anonymous D1 click", async () => {

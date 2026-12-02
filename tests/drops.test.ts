@@ -1,7 +1,13 @@
 // node --test tests/  (Node strips the types). Local-midnight date math & drop status (src/lib/dropDates.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { getDays, dropStatus, liveDrops } from "../src/lib/dropDates.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("getDays parses YYYY-MM-DD as local midnight (no UTC off-by-one drift)", () => {
   // Late night local time (23:45) — under old UTC parsing this drifted by 1 day in negative UTC offsets.
@@ -42,4 +48,17 @@ test("liveDrops filters expired items and sorts upcoming soonest-first then rece
   ];
   const ordered = liveDrops(sample, now).map(x => x.item.id);
   assert.deepEqual(ordered, ["today", "future3", "future10", "past1", "past6"]);
+});
+
+test("public/drops.json passes check-drops and contains only rows with real article sources", () => {
+  const payload = JSON.parse(fs.readFileSync(path.join(ROOT, "public/drops.json"), "utf8"));
+  assert.ok(Array.isArray(payload.drops) && payload.drops.length > 0);
+  for (const row of payload.drops) {
+    assert.equal(typeof row.source, "string");
+    const u = new URL(row.source);
+    assert.equal(u.protocol, "https:");
+    assert.ok(!/^\/(?:|music|entertainment|kpop|k-pop|news|category\/[^/]+|tag\/[^/]+)\/?$/i.test(u.pathname), `generic source URL: ${row.source}`);
+  }
+  const out = execFileSync(process.execPath, [path.join(ROOT, "scripts/check-drops.cjs")], { encoding: "utf8" });
+  assert.match(out, /check-drops: OK/);
 });

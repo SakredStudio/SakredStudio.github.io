@@ -14,6 +14,20 @@ export const MERCHANTS = Object.freeze([
   "cokodive",
 ]);
 
+export const PLACEMENTS = Object.freeze([
+  "home_hero",
+  "home_drop",
+  "home_preorder",
+  "home_released",
+  "concerts_grid",
+  "concerts_resale",
+  "concerts_kit",
+  "concerts_merch",
+  "me_merch",
+]);
+
+const PLACEMENT_SET = new Set(PLACEMENTS);
+
 const MERCHANT_SET = new Set(MERCHANTS);
 
 const AMAZON_STORES = Object.freeze({
@@ -50,8 +64,8 @@ export function sanitizeQuery(raw) {
 
 export function sanitizePlacement(raw) {
   if (typeof raw !== "string") return "unknown";
-  const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32);
-  return cleaned || "unknown";
+  const key = raw.trim().toLowerCase();
+  return PLACEMENT_SET.has(key) ? key : "unknown";
 }
 
 export function normalizeCountry(raw) {
@@ -78,14 +92,45 @@ export function wrapSovrn(url, env) {
   return `https://redirect.viglink.com?key=${encodeURIComponent(key)}&u=${encodeURIComponent(url)}`;
 }
 
-// Wrap a destination URL with an Impact / Partnerize tracking prefix.
-// Supports three prefix formats:
+// Wrap a destination URL in Partnerize's documented path-based click format:
+//   https://prf.hn/click/camref:<camref>[/pubref:<pubref>]/destination:<encoded_url>
+// Accepts either a bare camref (`1011lA4bc`) or an https://...prf.hn/click/... prefix
+// (ending with `/destination:`, a base `/camref:...` URL, or a `{u}` template).
+export function wrapPartnerize(url, prefixKey, env, placement = "unknown") {
+  const raw = envStr(env, prefixKey);
+  if (!raw) return wrapSovrn(url, env);
+
+  const encoded = encodeURIComponent(url);
+  const pubSeg = placement && placement !== "unknown" ? `/pubref:${encodeURIComponent(placement)}` : "";
+
+  if (/^[a-z0-9]+$/i.test(raw)) {
+    return `https://prf.hn/click/camref:${raw}${pubSeg}/destination:${encoded}`;
+  }
+  if (/^https:\/\//i.test(raw)) {
+    if (raw.includes("{u}")) return raw.replace(/\{u\}/g, encoded);
+    if (/\/destination:$/i.test(raw)) {
+      const base = raw.slice(0, -"/destination:".length).replace(/\/+$/, "");
+      const withPub = pubSeg && !/\/pubref:/i.test(base) ? `${base}${pubSeg}` : base;
+      return `${withPub}/destination:${encoded}`;
+    }
+    const base = raw.replace(/\/+$/, "");
+    const withPub = pubSeg && !/\/pubref:/i.test(base) ? `${base}${pubSeg}` : base;
+    return `${withPub}/destination:${encoded}`;
+  }
+  return wrapSovrn(url, env);
+}
+
+// Wrap a destination URL with an Impact tracking prefix (or Partnerize if prefix points at prf.hn/click/).
+// Supports three Impact prefix formats:
 //   1. Template containing `{u}` → replaces `{u}` with encodeURIComponent(url)
 //   2. Prefix ending in `=` / `?` / `&` → appends encodeURIComponent(url) directly
 //   3. Base tracking URL → appends `?u=<encoded>` (or `&u=<encoded>` if `?` exists)
-export function wrapTrackingPrefix(url, prefixKey, env) {
+export function wrapTrackingPrefix(url, prefixKey, env, placement = "unknown") {
   const prefix = envStr(env, prefixKey);
   if (prefix && /^https:\/\//i.test(prefix)) {
+    if (/\.?prf\.hn\/click\//i.test(prefix)) {
+      return wrapPartnerize(url, prefixKey, env, placement);
+    }
     const encoded = encodeURIComponent(url);
     if (prefix.includes("{u}")) return prefix.replace(/\{u\}/g, encoded);
     if (/[=?&]$/.test(prefix)) return `${prefix}${encoded}`;
@@ -168,7 +213,7 @@ export function resolveRedirect({ merchant, q = "", artist = "", src = "", count
       const base = query
         ? `https://${domain}/find/s/?q=${encodeURIComponent(query)}`
         : `https://${domain}/`;
-      destination = wrapTrackingPrefix(base, "PARTNERIZE_STUBHUB_PREFIX", env);
+      destination = wrapPartnerize(base, "PARTNERIZE_STUBHUB_PREFIX", env, placement);
       break;
     }
 

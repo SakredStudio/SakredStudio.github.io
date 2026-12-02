@@ -20,7 +20,19 @@ export interface StoreLink {
   href: string;
 }
 
-const DEFAULT_GO_BASE = "https://swaiyu-go.mihir86-mp.workers.dev/go";
+export const PLACEMENTS = [
+  "home_hero",
+  "home_drop",
+  "home_preorder",
+  "home_released",
+  "concerts_grid",
+  "concerts_resale",
+  "concerts_kit",
+  "concerts_merch",
+  "me_merch",
+] as const;
+
+export type PlacementId = (typeof PLACEMENTS)[number];
 
 function resolveGoBase(): string {
   try {
@@ -28,28 +40,102 @@ function resolveGoBase(): string {
     const custom = env?.VITE_GO_BASE_URL?.trim();
     if (custom && /^https?:\/\//i.test(custom)) return custom.replace(/\/+$/, "");
   } catch { /* non-Vite runtime (e.g. node --test) */ }
-  return DEFAULT_GO_BASE;
+  return "";
 }
 
 export const GO_BASE_URL: string = resolveGoBase();
 
+// Runtime /go worker availability: starts unreachable so static builds default to direct merchant
+// links when no worker is configured or while offline/unreachable.
+const workerState = {
+  baseUrl: GO_BASE_URL,
+  reachable: false,
+};
+const workerListeners = new Set<() => void>();
+
+export function getGoWorkerState(): { baseUrl: string; reachable: boolean } {
+  return { ...workerState };
+}
+
+export function setGoWorkerState(next: { baseUrl?: string; reachable?: boolean }): void {
+  if (next.baseUrl !== undefined) {
+    const trimmed = next.baseUrl.trim();
+    workerState.baseUrl = /^https?:\/\//i.test(trimmed) ? trimmed.replace(/\/+$/, "") : "";
+  }
+  if (next.reachable !== undefined) {
+    workerState.reachable = Boolean(next.reachable) && Boolean(workerState.baseUrl);
+  }
+  for (const listener of workerListeners) listener();
+}
+
+export function subscribeGoWorker(listener: () => void): () => void {
+  workerListeners.add(listener);
+  return () => workerListeners.delete(listener);
+}
+
 /**
- * Build a first-party `/go/:merchant` redirect URL with sanitized query + placement attribution.
+ * Probe `<baseUrl>/health` and enable `/go/:merchant` links only when it responds `{ ok: true }`.
+ * Never throws; leaves `reachable: false` on network failure, timeout, or non-ok response.
+ */
+export async function probeGoWorker(
+  baseUrl: string = workerState.baseUrl,
+  fetchImpl: typeof fetch | undefined = globalThis.fetch,
+  timeoutMs = 2500,
+): Promise<boolean> {
+  const clean = /^https?:\/\//i.test(baseUrl.trim()) ? baseUrl.trim().replace(/\/+$/, "") : "";
+  if (!clean || typeof fetchImpl !== "function") {
+    setGoWorkerState({ baseUrl: clean, reachable: false });
+    return false;
+  }
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl?.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(`${clean}/health`, {
+      method: "GET",
+      cache: "no-store",
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    if (!res || !res.ok) {
+      setGoWorkerState({ baseUrl: clean, reachable: false });
+      return false;
+    }
+    const body = (await res.json()) as { ok?: unknown };
+    const ok = Boolean(body && body.ok === true);
+    setGoWorkerState({ baseUrl: clean, reachable: ok });
+    return ok;
+  } catch {
+    setGoWorkerState({ baseUrl: clean, reachable: false });
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Build a first-party `/go/:merchant` redirect URL when the `/go` worker is configured and reachable;
+ * otherwise fall back directly to `directMerchantUrl` so the site works with no worker deployed.
  */
 export function goUrl(
   merchant: MerchantId,
   opts: { q?: string; artist?: string; src?: string } = {},
-  baseUrl: string = GO_BASE_URL,
+  baseUrl?: string,
 ): string {
-  const params = new URLSearchParams();
   const q = opts.q?.trim();
   const artist = opts.artist?.trim();
   const src = opts.src?.trim();
+  const explicit = baseUrl !== undefined ? baseUrl.trim() : undefined;
+  const effectiveBase = explicit !== undefined
+    ? (/^https?:\/\//i.test(explicit) ? explicit.replace(/\/+$/, "") : "")
+    : (workerState.reachable ? workerState.baseUrl : "");
+  if (!effectiveBase) {
+    return directMerchantUrl(merchant, q || artist || "");
+  }
+  const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (artist) params.set("artist", artist);
   if (src) params.set("src", src);
   const qs = params.toString();
-  return `${baseUrl.replace(/\/+$/, "")}/${merchant}${qs ? `?${qs}` : ""}`;
+  return `${effectiveBase}/${merchant}${qs ? `?${qs}` : ""}`;
 }
 
 /**

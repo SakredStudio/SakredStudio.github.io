@@ -40,11 +40,14 @@ const validDate = (s) => {
   return d <= max;
 };
 
+const GENERIC_SECTION_PATHS = /^\/(?:|music|entertainment|kpop|k-pop|news|category\/[^/]+|tag\/[^/]+)\/?$/i;
+
 const validSource = (s) => {
   if (typeof s !== "string") return false;
   let u;
   try { u = new URL(s); } catch { return false; }
-  return u.protocol === "https:" && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname);
+  if (u.protocol !== "https:" || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)) return false;
+  return !GENERIC_SECTION_PATHS.test(u.pathname);
 };
 
 const REQUIRED = ["artist", "title", "type", "date", "idol", "source"];

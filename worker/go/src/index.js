@@ -17,12 +17,13 @@ const SUMMARY_DAYS = 30;
 
 const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
-const json = (body, status = 200) =>
+const json = (body, status = 200, extraHeaders = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 
@@ -71,15 +72,25 @@ async function handleSummary(request, env) {
 
 export default {
   async fetch(request, env = {}, ctx = null) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (request.method === "OPTIONS" && path === "/go/health") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        },
+      });
+    }
+
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
 
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, "") || "/";
-
     if (path === "/go/health") {
-      return json({ ok: true, merchants: MERCHANTS });
+      return json({ ok: true, merchants: MERCHANTS }, 200, { "Access-Control-Allow-Origin": "*" });
     }
 
     if (path === "/go/summary") {
