@@ -211,7 +211,7 @@ export function resolveRedirect({ merchant, q = "", artist = "", src = "", count
     case "stubhub": {
       const domain = REGIONAL_TICKET_DOMAINS.stubhub[routeCountry] || REGIONAL_TICKET_DOMAINS.stubhub.DEFAULT;
       const base = query
-        ? `https://${domain}/find/s/?q=${encodeURIComponent(query)}`
+        ? `https://${domain}/secure/Search?q=${encodeURIComponent(query)}`
         : `https://${domain}/`;
       destination = wrapPartnerize(base, "PARTNERIZE_STUBHUB_PREFIX", env, placement);
       break;

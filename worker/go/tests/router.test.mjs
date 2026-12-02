@@ -125,7 +125,7 @@ test("ticket merchants (vividseats, stubhub, seatgeek, ticketmaster) route & wra
   });
   assert.equal(
     shCA.destination,
-    `https://stubhub.prf.hn/click/camref:abc/destination:${encodeURIComponent("https://www.stubhub.ca/find/s/?q=BTS")}`
+    `https://stubhub.prf.hn/click/camref:abc/destination:${encodeURIComponent("https://www.stubhub.ca/secure/Search?q=BTS")}`
   );
 
   // Bare Partnerize camref and base URL inject /pubref:<placement>/destination:<encoded>
@@ -138,19 +138,19 @@ test("ticket merchants (vividseats, stubhub, seatgeek, ticketmaster) route & wra
   });
   assert.equal(
     shCamref.destination,
-    `https://prf.hn/click/camref:1011lA4bc/pubref:concerts_resale/destination:${encodeURIComponent("https://www.stubhub.com/find/s/?q=BTS")}`
+    `https://prf.hn/click/camref:1011lA4bc/pubref:concerts_resale/destination:${encodeURIComponent("https://www.stubhub.com/secure/Search?q=BTS")}`
   );
 
-  const shBase = wrapPartnerize("https://www.stubhub.com/find/s/?q=IVE", "PARTNERIZE_STUBHUB_PREFIX", {
+  const shBase = wrapPartnerize("https://www.stubhub.com/secure/Search?q=IVE", "PARTNERIZE_STUBHUB_PREFIX", {
     PARTNERIZE_STUBHUB_PREFIX: "https://prf.hn/click/camref:1011lA4bc",
   }, "concerts_grid");
   assert.equal(
     shBase,
-    `https://prf.hn/click/camref:1011lA4bc/pubref:concerts_grid/destination:${encodeURIComponent("https://www.stubhub.com/find/s/?q=IVE")}`
+    `https://prf.hn/click/camref:1011lA4bc/pubref:concerts_grid/destination:${encodeURIComponent("https://www.stubhub.com/secure/Search?q=IVE")}`
   );
 
   const shUK = resolveRedirect({ merchant: "stubhub", q: "TWICE", country: "GB", env: {} });
-  assert.equal(shUK.destination, "https://www.stubhub.co.uk/find/s/?q=TWICE");
+  assert.equal(shUK.destination, "https://www.stubhub.co.uk/secure/Search?q=TWICE");
 
   const sg = resolveRedirect({ merchant: "seatgeek", q: "aespa", env: {} });
   assert.equal(sg.destination, "https://seatgeek.com/search?search=aespa");

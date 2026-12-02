@@ -32,7 +32,7 @@ test("without a configured or reachable /go worker, all commerce helpers link st
 
   assert.equal(goUrl("amazon", { q: "BTS album", artist: "BTS", src: "home_hero" }), "https://www.amazon.com/s?k=BTS%20album");
   assert.equal(buildTicketSearchUrl("Vivid Seats", "BLACKPINK", "concerts_resale"), "https://www.vividseats.com/search?searchTerm=BLACKPINK");
-  assert.equal(buildTicketSearchUrl("stubhub", "Stray Kids"), "https://www.stubhub.com/find/s/?q=Stray%20Kids");
+  assert.equal(buildTicketSearchUrl("stubhub", "Stray Kids"), "https://www.stubhub.com/secure/Search?q=Stray%20Kids");
   assert.equal(buildTicketSearchUrl("SeatGeek", "TWICE", "concerts_kit"), "https://seatgeek.com/search?search=TWICE");
   assert.equal(buildTicketSearchUrl("unknown-broker", "BTS"), null);
   assert.equal(concertSearchUrl("SEVENTEEN"), "https://www.ticketmaster.com/search?q=SEVENTEEN");
@@ -107,7 +107,7 @@ test("albumSearchTerm strips parentheticals and falls back to artist on TBA titl
 });
 
 test("directMerchantUrl and isHttpUrl behave safely", () => {
-  assert.equal(directMerchantUrl("stubhub", "BTS"), "https://www.stubhub.com/find/s/?q=BTS");
+  assert.equal(directMerchantUrl("stubhub", "BTS"), "https://www.stubhub.com/secure/Search?q=BTS");
   assert.equal(directMerchantUrl("amazon", "clear stadium bag"), "https://www.amazon.com/s?k=clear%20stadium%20bag");
   assert.equal(isHttpUrl("https://www.amazon.com/s?k=kpop"), true);
   assert.equal(isHttpUrl("javascript:alert(1)"), false);
