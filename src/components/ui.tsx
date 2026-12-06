@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { getAmazonTag, subscribeGoWorker } from "../lib/affiliate";
 import { getIdol } from "../lib/groups";
 import type { Idol } from "../data/idols";
 import { APP_NAME, ink } from "../theme";
@@ -20,10 +22,16 @@ export const ColorBar = ({color}: {color: string}) =>
 
 // The single affiliate disclosure a screen shows (ROADMAP.md §1 rule 4). Replaces the
 // per-link affiliate badges from v1.
-export const Disclosure = () =>
-  <div className="sans" style={{fontSize:13,color:"var(--t2)",textAlign:"center",padding:"8px 20px 4px",lineHeight:1.5}}>
-    Some links may be affiliate links; {APP_NAME} may earn a commission at no extra cost to you.
-  </div>;
+// The Amazon sentence is Amazon's required wording; it shows only while an Amazon tag is live.
+export const Disclosure = () => {
+  const amazonTag = useSyncExternalStore(subscribeGoWorker, getAmazonTag, getAmazonTag);
+  return (
+    <div className="sans" style={{fontSize:13,color:"var(--t2)",textAlign:"center",padding:"8px 20px 4px",lineHeight:1.5}}>
+      Some links may be affiliate links; {APP_NAME} may earn a commission at no extra cost to you.
+      {amazonTag ? " As an Amazon Associate I earn from qualifying purchases." : ""}
+    </div>
+  );
+};
 
 // Screen header used by every tab.
 export const Header = ({kicker, title, sub}: {kicker: string; title: React.ReactNode; sub?: string}) =>

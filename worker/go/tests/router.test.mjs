@@ -255,3 +255,11 @@ test("worker fetch: unknown merchant returns 404, non-GET returns 405, D1 errors
   assert.equal(res.status, 302);
   assert.equal(res.headers.get("Location"), "https://www.ktown4u.com/search?keyword=BTS");
 });
+
+test("amazonStore gives the app the visitor's store and tag for a direct link", async () => {
+  const { amazonStore } = await import("../src/router.js");
+  assert.deepEqual(amazonStore("CA", { AMZ_TAG_CA: "swaiyu-20" }), { domain: "www.amazon.ca", tag: "swaiyu-20" });
+  assert.deepEqual(amazonStore("FR", { AMZ_TAG_US: "swaiyuus-20" }), { domain: "www.amazon.com", tag: "swaiyuus-20" });
+  assert.deepEqual(amazonStore("CA", {}), { domain: "www.amazon.ca", tag: "" });
+  assert.deepEqual(amazonStore("CA", { AMZ_TAG_CA: "bad tag&x=1" }), { domain: "www.amazon.ca", tag: "" });
+});

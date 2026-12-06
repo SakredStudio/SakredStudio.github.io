@@ -53,6 +53,29 @@ const workerState = {
 };
 const workerListeners = new Set<() => void>();
 
+// Amazon is linked DIRECTLY, never through /go: its programme does not pay on a link that
+// reaches Amazon through a redirect. The worker's /health only tells us which store and tag
+// fit the visitor's country; with no answer the link is the plain amazon.com search.
+const AMAZON_DOMAINS = new Set([
+  "www.amazon.com", "www.amazon.ca", "www.amazon.co.uk", "www.amazon.de",
+  "www.amazon.co.jp", "www.amazon.in", "www.amazon.com.br",
+]);
+const amazonState = { domain: "www.amazon.com", tag: "" };
+
+export const getAmazonTag = (): string => amazonState.tag;
+
+export function setAmazonStore(next: unknown): void {
+  const o = (next && typeof next === "object" ? next : {}) as { domain?: unknown; tag?: unknown };
+  amazonState.domain = typeof o.domain === "string" && AMAZON_DOMAINS.has(o.domain) ? o.domain : "www.amazon.com";
+  amazonState.tag = typeof o.tag === "string" && /^[a-z0-9-]{1,40}$/i.test(o.tag) ? o.tag : "";
+  for (const listener of workerListeners) listener();
+}
+
+export function amazonUrl(query = ""): string {
+  const base = `https://${amazonState.domain}/s?k=${encodeURIComponent(query.trim() || "kpop")}`;
+  return amazonState.tag ? `${base}&tag=${encodeURIComponent(amazonState.tag)}` : base;
+}
+
 export function getGoWorkerState(): { baseUrl: string; reachable: boolean } {
   return { ...workerState };
 }
@@ -99,8 +122,9 @@ export async function probeGoWorker(
       setGoWorkerState({ baseUrl: clean, reachable: false });
       return false;
     }
-    const body = (await res.json()) as { ok?: unknown };
+    const body = (await res.json()) as { ok?: unknown; amazon?: unknown };
     const ok = Boolean(body && body.ok === true);
+    if (ok) setAmazonStore(body.amazon);
     setGoWorkerState({ baseUrl: clean, reachable: ok });
     return ok;
   } catch {
@@ -123,6 +147,7 @@ export function goUrl(
   const q = opts.q?.trim();
   const artist = opts.artist?.trim();
   const src = opts.src?.trim();
+  if (merchant === "amazon") return amazonUrl(q || artist || "");
   const explicit = baseUrl !== undefined ? baseUrl.trim() : undefined;
   const effectiveBase = explicit !== undefined
     ? (/^https?:\/\//i.test(explicit) ? explicit.replace(/\/+$/, "") : "")
@@ -144,7 +169,7 @@ export function goUrl(
 export function directMerchantUrl(merchant: MerchantId, query = ""): string {
   const q = query.trim();
   switch (merchant) {
-    case "amazon":       return `https://www.amazon.com/s?k=${encodeURIComponent(q || "kpop")}`;
+    case "amazon":       return amazonUrl(q);
     case "yesasia":      return `https://www.yesasia.com/global/search/${encodeURIComponent(q || "kpop")}/0-0-0-q.${encodeURIComponent(q || "kpop")}_bpt.48-en/list.html`;
     case "ktown4u":      return q ? `https://www.ktown4u.com/search?keyword=${encodeURIComponent(q)}` : "https://www.ktown4u.com/";
     case "yesstyle":     return q ? `https://www.yesstyle.com/en/list.html?q=${encodeURIComponent(q)}` : "https://www.yesstyle.com/en/home.html";

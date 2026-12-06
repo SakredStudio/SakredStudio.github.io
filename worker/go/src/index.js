@@ -11,7 +11,7 @@
 // Privacy: only UTC day, merchant, placement, and 2-letter country count are stored.
 // No IP, no user agent, no cookies, no device/user ID.
 
-import { MERCHANTS, resolveRedirect } from "./router.js";
+import { MERCHANTS, amazonStore, resolveRedirect } from "./router.js";
 
 const SUMMARY_DAYS = 30;
 
@@ -90,7 +90,11 @@ export default {
     }
 
     if (path === "/go/health") {
-      return json({ ok: true, merchants: MERCHANTS }, 200, { "Access-Control-Allow-Origin": "*" });
+      return json(
+        { ok: true, merchants: MERCHANTS, amazon: amazonStore(request.cf?.country || "", env) },
+        200,
+        { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" },
+      );
     }
 
     if (path === "/go/summary") {

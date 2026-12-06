@@ -80,6 +80,17 @@ function envStr(env, key) {
   return v || "";
 }
 
+// Amazon's programme does not pay on a link that reaches Amazon through a redirect
+// ("Redirecting Link", Commission Income Statement 2(e)), so the app links to Amazon directly.
+// This tells the app which store and tag fit the visitor's country. A tag is public: it is
+// printed in every link.
+export function amazonStore(country, env = {}) {
+  const cc = normalizeCountry(country);
+  const store = AMAZON_STORES[cc] || AMAZON_STORES.US;
+  const tag = envStr(env, store.tagKey);
+  return { domain: store.domain, tag: /^[a-z0-9-]{1,40}$/i.test(tag) ? tag : "" };
+}
+
 function appendParam(url, key, val) {
   if (!val) return url;
   const sep = url.includes("?") ? "&" : "?";

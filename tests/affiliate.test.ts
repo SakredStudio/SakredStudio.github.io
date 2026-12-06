@@ -10,6 +10,8 @@ import {
   getGoWorkerState,
   setGoWorkerState,
   probeGoWorker,
+  getAmazonTag,
+  setAmazonStore,
   goUrl,
   directMerchantUrl,
   buildTicketSearchUrl,
@@ -66,16 +68,24 @@ test("when /go worker is configured and healthy (or explicit baseUrl given), lin
   try {
     const ok = await probeGoWorker("https://swaiyu-go.example/go", async (url) => {
       assert.equal(url, "https://swaiyu-go.example/go/health");
-      return { ok: true, json: async () => ({ ok: true }) };
+      return { ok: true, json: async () => ({ ok: true, amazon: { domain: "www.amazon.ca", tag: "swaiyu-20" } }) };
     });
     assert.equal(ok, true);
     assert.equal(getGoWorkerState().reachable, true);
 
-    const amz = new URL(goUrl("amazon", { q: "BTS album", artist: "BTS", src: "home_hero" }));
-    assert.equal(amz.pathname, "/go/amazon");
-    assert.equal(amz.searchParams.get("q"), "BTS album");
-    assert.equal(amz.searchParams.get("artist"), "BTS");
-    assert.equal(amz.searchParams.get("src"), "home_hero");
+    // Amazon never goes through /go (its programme does not pay on redirected links):
+    // the link is direct, on the visitor's store, with the tag as a URL parameter.
+    assert.equal(
+      goUrl("amazon", { q: "BTS album", artist: "BTS", src: "home_hero" }),
+      "https://www.amazon.ca/s?k=BTS%20album&tag=swaiyu-20",
+    );
+    assert.equal(goUrl("amazon", { q: "IVE" }, "https://swaiyu-go.example/go"), "https://www.amazon.ca/s?k=IVE&tag=swaiyu-20");
+    assert.equal(getAmazonTag(), "swaiyu-20");
+
+    // A store or tag we do not know is refused: plain amazon.com, no tag.
+    setAmazonStore({ domain: "evil.example", tag: "x&u=1" });
+    assert.equal(goUrl("amazon", { q: "IVE" }), "https://www.amazon.com/s?k=IVE");
+    assert.equal(getAmazonTag(), "");
 
     const vs = new URL(buildTicketSearchUrl("Vivid Seats", "BLACKPINK", "concerts_resale")!);
     assert.equal(vs.pathname, "/go/vividseats");
@@ -89,6 +99,11 @@ test("when /go worker is configured and healthy (or explicit baseUrl given), lin
     for (const link of links) {
       assert.ok(isHttpUrl(link.href));
       const parsed = new URL(link.href);
+      if (link.merchant === "amazon") {
+        assert.equal(parsed.hostname, "www.amazon.com");
+        assert.equal(parsed.pathname, "/s");
+        continue;
+      }
       assert.equal(parsed.pathname, `/go/${link.merchant}`);
       assert.equal(parsed.searchParams.get("artist"), "Stray Kids");
       assert.equal(parsed.searchParams.get("src"), "home_preorder");
@@ -123,7 +138,11 @@ test("Amazon card omits unverified price/shipping claims, Disclosure/Privacy mak
   const ui = fs.readFileSync(path.join(ROOT, "src/components/ui.tsx"), "utf8");
   const privacy = fs.readFileSync(path.join(ROOT, "public/privacy.html"), "utf8");
   for (const text of [ui, privacy]) {
-    assert.ok(!/Amazon Associates?|Impact|Partnerize/i.test(text), "unconfirmed affiliate network claim found");
+    assert.ok(!/Impact|Partnerize/i.test(text), "unconfirmed affiliate network claim found");
   }
+  assert.ok(!/Amazon Associates?/i.test(privacy), "unconfirmed affiliate network claim found");
+  // Amazon's required sentence, word for word, and only while an Amazon tag is live.
+  assert.ok(ui.includes('{amazonTag ? " As an Amazon Associate I earn from qualifying purchases." : ""}'));
+  assert.equal((ui.match(/Amazon Associate/g) || []).length, 1);
   assert.deepEqual([...PLACEMENTS], [...WORKER_PLACEMENTS]);
 });
