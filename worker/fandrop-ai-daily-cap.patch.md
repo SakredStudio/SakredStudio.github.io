@@ -1,5 +1,10 @@
 # fandrop-ai — daily global cap (BUILD-PLAN-V2.md item B4)
 
+> **Out of date since 2026-12-19.** The Worker in `worker/fandrop-ai/` was hardened after the review of
+> 2026-12-18 (finding A1): fixed model, server-side prompts, size limits, and the cap now fails CLOSED (no
+> database or a database error answers 429 `daily_cap`). Deploy only from `worker/fandrop-ai/`; do not apply the
+> code below to any other copy. This note is kept as history.
+
 The FANI proxy (`https://fandrop-ai.mihir86-mp.workers.dev`) lives outside this repo in the
 `fandrop-worker` folder. This file is the complete change to apply there: a D1 counter on
 the shared `swaiyu` database that refuses with **HTTP 429 `{"error":"daily_cap"}`** once

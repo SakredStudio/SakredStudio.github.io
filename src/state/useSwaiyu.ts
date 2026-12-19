@@ -11,7 +11,7 @@ import { fetchDrops } from "../lib/drops";
 import { GO_BASE_URL, probeGoWorker, subscribeGoWorker } from "../lib/affiliate";
 import { FULL_CATALOG, CATALOG_BY_ID, customRegistry, registerCustom, getIdol, loadCustomGroups } from "../lib/groups";
 import { KEYS, save, remove, has, loadIdols, loadChecked, loadChants, loadSavedEvent, loadFanCard, type SavedConcert } from "../lib/storage";
-import { askWorker, isFaniResting, FANI_RESTING_MSG, FANI_SYSTEM, CHANT_SYSTEM, type ChatMessage } from "../lib/ai";
+import { askWorker, isFaniResting, FANI_RESTING_MSG, type ChatMessage } from "../lib/ai";
 
 export type TabId = "home" | "concerts" | "fani" | "me";
 export type AiMode = "idle" | "loading" | "done";
@@ -203,7 +203,7 @@ export function useSwaiyu() {
     setAiMode("loading");
     try {
       const hist: ChatMessage[] = [...aiMessages, {role: "user", content: userMsg}];
-      const reply = (await askWorker(FANI_SYSTEM(), hist)) || "Sorry, I couldn't find an answer — try rephrasing! 💜";
+      const reply = (await askWorker("fani", hist)) || "Sorry, I couldn't find an answer — try rephrasing! 💜";
       setAiMessages(m => [...m, {role: "assistant", content: reply}]);
     } catch (e) {
       const msg = isFaniResting(e) ? FANI_RESTING_MSG : "Oops, something went wrong. Check your connection and try again! 💜";
@@ -220,7 +220,7 @@ export function useSwaiyu() {
     setChantMode("loading");
     const songName = (song ?? "").trim();
     try {
-      const text = await askWorker(CHANT_SYSTEM, [{role: "user", content: songName
+      const text = await askWorker("chant", [{role: "user", content: songName
         ? `Write a fanchant guide for ${g.name} — the song "${songName}".`
         : `Write a general fanchant guide for ${g.name} (member-name chant order + their most chant-heavy title track).`}]);
       if (!text.trim()) throw new Error("empty");
