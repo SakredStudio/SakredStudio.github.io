@@ -2,8 +2,10 @@
 // Strict merchant allowlist — NEVER accepts a raw destination URL from the caller
 // (immune to open-redirect abuse).
 
+// Amazon is NOT on this list (review of 2026-12-18, finding C1): its programme does not allow a tagged link
+// that reaches it through a redirect. The app links to Amazon directly; /go/health tells it the store and tag
+// (amazonStore below). /go/amazon answers 404 like any unknown merchant.
 export const MERCHANTS = Object.freeze([
-  "amazon",
   "yesasia",
   "ktown4u",
   "yesstyle",
@@ -168,15 +170,6 @@ export function resolveRedirect({ merchant, q = "", artist = "", src = "", count
   let destination = "";
 
   switch (key) {
-    case "amazon": {
-      const store = AMAZON_STORES[routeCountry] || AMAZON_STORES.US;
-      const search = query || "kpop";
-      const tag = envStr(env, store.tagKey);
-      destination = `https://${store.domain}/s?k=${encodeURIComponent(search)}`;
-      if (tag) destination = appendParam(destination, "tag", tag);
-      break;
-    }
-
     case "yesasia": {
       const search = query || "kpop";
       const enc = encodeURIComponent(search);

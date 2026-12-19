@@ -3,9 +3,8 @@ import assert from "node:assert/strict";
 import { MERCHANTS, PLACEMENTS, resolveRedirect, wrapPartnerize, sanitizeQuery, sanitizePlacement, normalizeCountry } from "../src/router.js";
 import worker from "../src/index.js";
 
-test("MERCHANTS allowlist contains all 9 expected merchants", () => {
+test("MERCHANTS allowlist contains the 8 merchants that may be reached through a redirect (not Amazon)", () => {
   assert.deepEqual([...MERCHANTS], [
-    "amazon",
     "yesasia",
     "ktown4u",
     "yesstyle",
@@ -17,39 +16,16 @@ test("MERCHANTS allowlist contains all 9 expected merchants", () => {
   ]);
 });
 
-test("amazon geo-routes across all supported storefronts and injects per-country tag", () => {
-  const env = {
-    AMZ_TAG_US: "swaiyu-20",
-    AMZ_TAG_CA: "swaiyuca-20",
-    AMZ_TAG_UK: "swaiyuuk-21",
-    AMZ_TAG_DE: "swaiyude-21",
-    AMZ_TAG_JP: "swaiyujp-22",
-    AMZ_TAG_IN: "swaiyuin-21",
-    AMZ_TAG_BR: "swaiyubr-20",
-  };
-  const cases = [
-    ["US", "https://www.amazon.com/s?k=BTS+album&tag=swaiyu-20"],
-    ["CA", "https://www.amazon.ca/s?k=BTS+album&tag=swaiyuca-20"],
-    ["GB", "https://www.amazon.co.uk/s?k=BTS+album&tag=swaiyuuk-21"],
-    ["UK", "https://www.amazon.co.uk/s?k=BTS+album&tag=swaiyuuk-21"],
-    ["DE", "https://www.amazon.de/s?k=BTS+album&tag=swaiyude-21"],
-    ["JP", "https://www.amazon.co.jp/s?k=BTS+album&tag=swaiyujp-22"],
-    ["IN", "https://www.amazon.in/s?k=BTS+album&tag=swaiyuin-21"],
-    ["BR", "https://www.amazon.com.br/s?k=BTS+album&tag=swaiyubr-20"],
-    ["ID", "https://www.amazon.com/s?k=BTS+album&tag=swaiyu-20"], // default fallback to US
-    ["",   "https://www.amazon.com/s?k=BTS+album&tag=swaiyu-20"],
-  ];
-
-  for (const [country, expected] of cases) {
-    const res = resolveRedirect({ merchant: "amazon", q: "BTS album", country, env });
-    assert.ok(res);
-    assert.equal(res.destination, expected.replace(/\+/g, "%20"));
+// Review of 2026-12-18, finding C1: Amazon does not allow (and does not pay on) a tagged link that reaches it
+// through a redirect, so this Worker must not offer one, tag or no tag, whoever types the address.
+test("amazon is not a redirect merchant: no tagged or untagged Amazon redirect is ever built", () => {
+  const env = { AMZ_TAG_US: "swaiyu-20", AMZ_TAG_CA: "swaiyuca-20", AMZ_TAG_UK: "swaiyuuk-21", AMZ_TAG_DE: "swaiyude-21", AMZ_TAG_JP: "swaiyujp-22", AMZ_TAG_IN: "swaiyuin-21", AMZ_TAG_BR: "swaiyubr-20" };
+  for (const country of ["US", "CA", "GB", "UK", "DE", "JP", "IN", "BR", "ID", ""]) {
+    assert.equal(resolveRedirect({ merchant: "amazon", q: "BTS album", country, env }), null, country);
+    assert.equal(resolveRedirect({ merchant: " Amazon ", q: "BTS album", country, env }), null, country);
   }
-});
-
-test("amazon without tag omits tag parameter cleanly", () => {
-  const res = resolveRedirect({ merchant: "amazon", q: "clear stadium bag", country: "US", env: {} });
-  assert.equal(res.destination, "https://www.amazon.com/s?k=clear%20stadium%20bag");
+  assert.equal(resolveRedirect({ merchant: "amazon", q: "clear stadium bag", country: "US", env: {} }), null);
+  assert.ok(!MERCHANTS.includes("amazon"));
 });
 
 test("yesasia injects YESASIA_AID or falls back to SOVRN_KEY", () => {
@@ -166,9 +142,9 @@ test("open-redirect protection: rejects unknown merchants and ignores raw URL pa
   assert.equal(resolveRedirect({ merchant: "" }), null);
   assert.equal(resolveRedirect({ merchant: null }), null);
 
-  // Even if caller passes a URL in q, destination host is still strictly amazon.com
-  const res = resolveRedirect({ merchant: "amazon", q: "https://evil.com/phish", country: "US", env: {} });
-  assert.equal(new URL(res.destination).hostname, "www.amazon.com");
+  // Even if caller passes a URL in q, destination host is still strictly the merchant's own
+  const res = resolveRedirect({ merchant: "yesasia", q: "https://evil.com/phish", country: "US", env: {} });
+  assert.equal(new URL(res.destination).hostname, "www.yesasia.com");
 });
 
 test("sanitizers trim control characters, cap lengths, allowlist placement, and normalize country", () => {
@@ -192,7 +168,9 @@ test("worker fetch: /go/health returns ok + merchants with CORS and handles OPTI
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.merchants.length, 9);
+  assert.equal(body.merchants.length, 8);
+  assert.ok(!body.merchants.includes("amazon"));
+  assert.deepEqual(body.amazon, { domain: "www.amazon.com", tag: "" }, "the app still learns which Amazon store fits, for its own direct link");
 
   const preflight = await worker.fetch(new Request("https://swaiyu-go.example.workers.dev/go/health", { method: "OPTIONS" }), {});
   assert.equal(preflight.status, 204);
@@ -215,7 +193,7 @@ test("worker fetch: /go/:merchant returns 302 with headers and logs anonymous D1
     },
   };
 
-  const req = new Request("https://swaiyu-go.example.workers.dev/go/amazon?q=IVE+album&src=home_hero");
+  const req = new Request("https://swaiyu-go.example.workers.dev/go/ktown4u?q=IVE+album&src=home_hero");
   Object.defineProperty(req, "cf", { value: { country: "CA" } });
 
   const waits = [];
@@ -225,23 +203,32 @@ test("worker fetch: /go/:merchant returns 302 with headers and logs anonymous D1
   await Promise.all(waits);
 
   assert.equal(res.status, 302);
-  assert.equal(res.headers.get("Location"), "https://www.amazon.ca/s?k=IVE%20album&tag=swaiyuca-20");
+  assert.equal(res.headers.get("Location"), "https://www.ktown4u.com/search?keyword=IVE%20album");
   assert.equal(res.headers.get("Cache-Control"), "no-store");
   assert.equal(res.headers.get("Referrer-Policy"), "no-referrer-when-downgrade");
 
   assert.equal(boundArgs.length, 1);
   const [day, merchant, placement, country] = boundArgs[0];
   assert.match(day, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(merchant, "amazon");
+  assert.equal(merchant, "ktown4u");
   assert.equal(placement, "home_hero");
   assert.equal(country, "CA");
+
+  // /go/amazon: 404 like any unknown merchant, with the owner's tag set, and no click is logged
+  const amz = new Request("https://swaiyu-go.example.workers.dev/go/amazon?q=IVE+album&src=home_hero");
+  Object.defineProperty(amz, "cf", { value: { country: "CA" } });
+  const refused = await worker.fetch(amz, mockEnv, ctx);
+  await Promise.all(waits);
+  assert.equal(refused.status, 404);
+  assert.equal(refused.headers.get("Location"), null);
+  assert.equal(boundArgs.length, 1, "nothing more was written to the click log");
 });
 
 test("worker fetch: unknown merchant returns 404, non-GET returns 405, D1 errors do not break redirect", async () => {
   const badMerchant = await worker.fetch(new Request("https://swaiyu-go.example.workers.dev/go/phish"), {});
   assert.equal(badMerchant.status, 404);
 
-  const badMethod = await worker.fetch(new Request("https://swaiyu-go.example.workers.dev/go/amazon", { method: "POST" }), {});
+  const badMethod = await worker.fetch(new Request("https://swaiyu-go.example.workers.dev/go/ktown4u", { method: "POST" }), {});
   assert.equal(badMethod.status, 405);
 
   const failingDbEnv = {
