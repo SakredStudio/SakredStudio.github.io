@@ -11,9 +11,10 @@ test("the saved groups load as before when they are a list of ids, and fall back
   assert.deepEqual(readIdols(null), DEFAULT_IDOLS, "first run");
   assert.deepEqual(DEFAULT_IDOLS, ["bts", "bp"]);
   // values that used to crash the app on every start
-  for (const bad of ["null", '"bts"', "42", '{"0":"bts"}', '["bts",7]', "[null]", "{not json", ""]) {
+  for (const bad of ["null", '"bts"', "42", '{"0":"bts"}', "[null]", "{not json", ""]) {
     assert.deepEqual(readIdols(bad), DEFAULT_IDOLS, bad);
   }
+  assert.deepEqual(readIdols('["ive","twice",null,7]'), ["ive", "twice"], "a damaged entry is dropped, the groups stay");
   assert.notEqual(readIdols(null), DEFAULT_IDOLS, "a fresh copy each time, so the default is never changed by the app");
 });
 
@@ -26,6 +27,7 @@ test("the checklist loads as before when it is an object of ticks, and is empty 
 
 test("a failed save tells its listener once per session, not on every keystroke", () => {
   const seen: string[] = [];
+  saveFailed("before_anyone_listens"); // must not use up the one notice
   const off = onSaveFailure((key) => seen.push(key));
   saveFailed("fandrop_idols");
   saveFailed("swaiyu_fancard");

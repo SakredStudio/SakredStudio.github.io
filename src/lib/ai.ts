@@ -10,9 +10,13 @@ export type AiKind = "fani" | "chant";
 
 /** How many of the newest chat messages are sent along as context. */
 export const MAX_CONTEXT_MESSAGES = 10;
-/** The newest `max` messages, starting at a user message (the API needs the first one to be the user's). */
+/** The Worker refuses a request over 16,000 bytes; the messages stay well under it (Korean text is 3 bytes a letter). */
+export const MAX_CONTEXT_BYTES = 14_000;
+const bytesOf = (m: ChatMessage[]) => new TextEncoder().encode(JSON.stringify(m)).length;
+/** The newest messages, at most `max` and MAX_CONTEXT_BYTES, starting at a user message (the API needs the first one to be the user's). */
 export function lastMessages(history: ChatMessage[], max: number = MAX_CONTEXT_MESSAGES): ChatMessage[] {
-  const tail = history.slice(-max);
+  let tail = history.slice(-max);
+  while (tail.length > 1 && bytesOf(tail) > MAX_CONTEXT_BYTES) tail = tail.slice(1);
   const firstUser = tail.findIndex((m) => m.role === "user");
   return firstUser <= 0 ? tail : tail.slice(firstUser);
 }

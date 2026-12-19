@@ -18,6 +18,16 @@ test("only the last 10 chat messages are sent, and the first of them is always t
   assert.deepEqual(lastMessages([]), []);
 });
 
+test("a chat of long Korean answers is cut to what the Worker accepts", () => {
+  const long: ChatMessage[] = Array.from({ length: 10 }, (_, i) => (i % 2 ? { role: "assistant", content: "가".repeat(1300) } : { role: "user", content: "q" + i }));
+  long.push({ role: "user", content: "newest" });
+  const sent = lastMessages(long);
+  assert.ok(new TextEncoder().encode(JSON.stringify(sent)).length <= 14_000);
+  assert.equal(sent[0].role, "user");
+  assert.equal(sent.at(-1)!.content, "newest");
+  assert.ok(sent.length > 3, "still carries context");
+});
+
 test("the app sends which job it wants and the messages: no model, no instructions", async () => {
   const sent: any[] = [];
   const realFetch = globalThis.fetch;

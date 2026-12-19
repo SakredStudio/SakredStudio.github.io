@@ -7,7 +7,11 @@ export const DEFAULT_IDOLS: readonly string[] = ["bts", "bp"];
 export function readIdols(raw: string | null): string[] {
   try {
     const v: unknown = raw == null ? null : JSON.parse(raw);
-    if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v as string[];
+    if (Array.isArray(v)) {
+      // One damaged entry does not cost a fan the other groups.
+      const ids = v.filter((x): x is string => typeof x === "string");
+      if (ids.length || !v.length) return ids;
+    }
   } catch { /* not JSON: fall through to the default */ }
   return [...DEFAULT_IDOLS];
 }
@@ -31,7 +35,7 @@ const listeners = new Set<Listener>();
 let told = false;
 /** Called by storage.save when the write threw. Tells the listeners once per session. */
 export function saveFailed(key: string): void {
-  if (told) return;
+  if (told || !listeners.size) return; // nobody listening yet: keep the one notice for when someone is
   told = true;
   for (const fn of listeners) fn(key);
 }

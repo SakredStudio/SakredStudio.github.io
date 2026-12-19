@@ -52,7 +52,7 @@ test("liveDrops filters expired items and sorts upcoming soonest-first then rece
 
 test("public/drops.json passes check-drops and contains only rows with real article sources", () => {
   const payload = JSON.parse(fs.readFileSync(path.join(ROOT, "public/drops.json"), "utf8"));
-  assert.ok(Array.isArray(payload.drops) && payload.drops.length > 0);
+  assert.ok(Array.isArray(payload.drops)); // an empty week is allowed, as in check-drops: it must not block publishing
   for (const row of payload.drops) {
     assert.equal(typeof row.source, "string");
     const u = new URL(row.source);

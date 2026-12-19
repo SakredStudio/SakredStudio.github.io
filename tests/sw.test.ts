@@ -14,7 +14,8 @@ function startWorker(pages: Record<string, { status: number; body: string }>) {
   let online = true;
   const listeners: Record<string, (e: any) => void> = {};
   const cache = {
-    addAll: async () => {},
+    addAll: async (list: string[]) => { for (const p of list) if (pages[p]) store.set(p, pages[p].body); },
+    match: async (k: string) => (store.has(k) ? new Response(store.get(k)!) : undefined),
     put: async (key: any, res: Response) => { store.set(typeof key === "string" ? key : new URL(key.url).pathname, await res.text()); },
   };
   const caches = {
@@ -38,7 +39,8 @@ function startWorker(pages: Record<string, { status: number; body: string }>) {
     await new Promise((r) => setTimeout(r, 5)); // let the save into the cache finish
     return res ? await res.text() : "(nothing)";
   };
-  return { open, setOnline: (v: boolean) => { online = v; }, saved: () => store.get("/") };
+  const install = async () => { let p: Promise<unknown> | undefined; listeners.install({ waitUntil: (x: Promise<unknown>) => { p = x; } }); await p; };
+  return { open, install, has: (k: string) => store.has(k), setOnline: (v: boolean) => { online = v; }, saved: () => store.get("/") };
 }
 const PAGES = { "/": { status: 200, body: "THE APP" }, "/index.html": { status: 200, body: "THE APP" }, "/privacy.html": { status: 200, body: "PRIVACY PAGE" } };
 
@@ -50,6 +52,13 @@ test("B3: opening the privacy page no longer replaces the saved start page", asy
   assert.equal(sw.saved(), "THE APP", "the saved copy is still the app");
   sw.setOnline(false);
   assert.equal(await sw.open("/"), "THE APP", "offline at the concert: the app, not the privacy page");
+});
+
+test("installing saves the app's own script and style files, so one open after an update is enough for offline", async () => {
+  const html = '<script type="module" src="./assets/index-AbC123.js"></script><link rel="stylesheet" href="/assets/index-x_9.css">';
+  const sw = startWorker({ "/": { status: 200, body: html }, "/assets/index-AbC123.js": { status: 200, body: "JS" }, "/assets/index-x_9.css": { status: 200, body: "CSS" } });
+  await sw.install();
+  assert.ok(sw.has("/assets/index-AbC123.js") && sw.has("/assets/index-x_9.css"));
 });
 
 test("B3: a wrong address or a failed load is never saved as the start page", async () => {

@@ -78,6 +78,16 @@ export function useSwaiyu() {
     track(`theme_set_${name}`);
   };
 
+  const pushToast = useCallback((msg: string) => {
+    const id = Date.now();
+    setToasts(t => [...t, {id, msg}]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 2600);
+  }, []);
+
+  // One notice per session when the phone refuses a save (storage full or blocked).
+  // Registered before the Fan Card effect below, which saves as soon as the app starts.
+  useEffect(() => onSaveFailure(() => pushToast("Couldn't save on this device. Free up space or leave private mode, or your changes may be gone next time.")), [pushToast]);
+
   // Fan Card — persisted as one record (swaiyu_fancard) so the card survives a reload.
   const [fc] = useState(loadFanCard);
   const [fanName, setFanName] = useState(fc?.name ?? "");
@@ -87,15 +97,6 @@ export function useSwaiyu() {
   useEffect(() => {
     save(KEYS.fancard, { name: fanName, bias: fanBias, since: fanSince, photo: fanPhoto });
   }, [fanName, fanBias, fanSince, fanPhoto]);
-
-  const pushToast = useCallback((msg: string) => {
-    const id = Date.now();
-    setToasts(t => [...t, {id, msg}]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 2600);
-  }, []);
-
-  // One notice per session when the phone refuses a save (storage full or blocked).
-  useEffect(() => onSaveFailure(() => pushToast("Couldn't save on this device. Free up space or leave private mode, or your changes may be gone next time.")), [pushToast]);
 
   const toggleCheck = (key: string) => {
     setCheckedItems(c => {
