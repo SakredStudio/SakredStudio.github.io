@@ -35,3 +35,12 @@ test("the deploy uses Node 22 and runs the tests and the drops check before the 
   assert.ok(at("npm run check:drops") > at("npm ci"), steps.join(" | "));
   assert.ok(at("npm run build") > at("npm test") && at("npm run build") > at("npm run check:drops"), "nothing is built or published before the tests pass");
 });
+
+test("C2: nothing invites anyone to put the Anthropic key in a VITE_ variable (Vite publishes those to every visitor)", () => {
+  const walk = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? (["node_modules", "dist", ".git"].includes(d.name) ? [] : walk(join(dir, d.name))) : [join(dir, d.name)]);
+  const files = [...walk("src"), ".env.example", "vite.config.ts", "index.html"];
+  const hits = files.filter((f) => { try { return /VITE_[A-Z_]*(ANTHROPIC|API_KEY|SECRET)/.test(read(f)); } catch { return false; } });
+  assert.deepEqual(hits, []);
+  assert.match(read(".env.example"), /Worker/, "the sample file says where the key lives instead");
+});
