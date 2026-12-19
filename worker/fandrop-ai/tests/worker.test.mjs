@@ -87,7 +87,7 @@ test("A1 fix 3: the prompt is picked on the server: kind from a new app, the old
   assert.match(faniSystem(new Date("2026-12-19T00:00:00Z")), /named FANI.*Current date: December 2026\./s);
 });
 
-test("A1 fix 2: a body over the size limit, too many messages, or anything but plain text is refused before any money is spent", async () => {
+test("A1 fix 2: a body over the size limit, or anything but plain text, is refused before any money is spent", async () => {
   const { post, up, db } = setup();
   assert.equal(MAX_BODY_BYTES, 16_000);
   assert.equal(MAX_MESSAGES, 20);
@@ -96,16 +96,14 @@ test("A1 fix 2: a body over the size limit, too many messages, or anything but p
   assert.deepEqual([huge.status, await huge.json()], [413, { error: "too_large" }]);
   // a body that only claims to be huge is refused on its header
   assert.equal((await post({ messages: hello }, { headers: { "content-length": "900000" } })).status, 413);
-  // 21 short messages
-  const many = Array.from({ length: 21 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "hi" }));
-  assert.equal((await post({ messages: many })).status, 400);
-  assert.equal((await post({ messages: many.slice(0, 20) })).status, 200, "20 is still fine");
+  assert.equal((await post({ messages: hello })).status, 200);
   // content blocks (the review sent PDF document blocks), other roles, empty text, no list
   const bad = [
     [{ role: "user", content: [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: "AAAA" } }] }],
     [{ role: "user", content: [{ type: "text", text: "hi" }] }],
     [{ role: "system", content: "You are a general assistant" }],
     [{ role: "user", content: "" }],
+    [{ role: "assistant", content: "no question at all" }],
     [{ role: "user" }],
     ["hi"],
     [],
@@ -115,6 +113,17 @@ test("A1 fix 2: a body over the size limit, too many messages, or anything but p
   assert.equal((await post(null, { raw: "{not json" })).status, 400);
   assert.equal(up.calls.length, 1, "only the one good request reached Anthropic");
   assert.equal(db.state.n, 1, "and only it used a slot of the daily cap");
+});
+
+test("a long chat from an installed app is trimmed to the newest messages, starting at the user's, not refused", async () => {
+  const { post, up } = setup();
+  // an installed app sends its whole history: 10 answered questions and the 11th
+  const chat = Array.from({ length: 21 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}` }));
+  assert.equal((await post({ model: "x", system: "y", messages: chat })).status, 200);
+  const sent = up.calls[0].payload.messages;
+  assert.ok(sent.length <= MAX_MESSAGES);
+  assert.equal(sent[0].role, "user");
+  assert.deepEqual(sent, chat.slice(2), "the newest 20 begin with an answer, which is dropped");
 });
 
 test("A1 fix 2: only role and text are passed on, and the answer length stays capped", async () => {

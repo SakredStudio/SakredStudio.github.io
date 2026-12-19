@@ -6,7 +6,8 @@
 // Hardened on 2026-12-19 (review of 2026-12-18, finding A1). The Origin header is only a line of text that any
 // script can type, so this Worker must be safe to call for anyone:
 //   1. The model is always Haiku. A "model" in the body is ignored.
-//   2. The body is read as text and refused above MAX_BODY_BYTES; at most MAX_MESSAGES messages; each message is
+//   2. The body is read as text and refused above MAX_BODY_BYTES; only the newest MAX_MESSAGES messages are
+//      used (apps installed before this change send the whole chat, so a long one is trimmed, not refused); each is
 //      {role: "user" | "assistant", content: "<plain text>"}. Content blocks (images, documents) are refused.
 //   3. The instructions are picked here (src/prompts.js), by "kind": "fani" or "chant". A "system" in the body is
 //      never passed on. Apps installed before this change still send "model" and "system": both are ignored
@@ -51,15 +52,17 @@ async function takeDailySlot(env) {
 
 /** The messages as plain {role, content} text pairs, or null when the list is not acceptable. */
 function cleanMessages(list) {
-  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_MESSAGES) return null;
+  if (!Array.isArray(list) || list.length === 0) return null;
   const out = [];
-  for (const m of list) {
+  for (const m of list.slice(-MAX_MESSAGES)) {
     if (!m || typeof m !== "object") return null;
     if (m.role !== "user" && m.role !== "assistant") return null;
     if (typeof m.content !== "string" || m.content.length === 0) return null;
     out.push({ role: m.role, content: m.content });
   }
-  return out;
+  // Anthropic wants the first message to be the user's; trimming can leave an answer in front.
+  while (out.length && out[0].role !== "user") out.shift();
+  return out.length ? out : null;
 }
 
 /** Which of the two server-side prompts this request gets. Nothing the caller sends is used as instructions. */
