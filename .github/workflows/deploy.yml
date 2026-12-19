@@ -22,9 +22,12 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
+      # Nothing is built or published unless the tests and the drops check pass (review of 2026-12-18, B4).
+      - run: npm test
+      - run: npm run check:drops
       - run: npm run build
         env:
           # Unset = links go straight to the shops. Set this repository variable only once swaiyu-go is live.
