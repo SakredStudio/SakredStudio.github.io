@@ -1,4 +1,5 @@
 import { CHANT_LIBRARY, type Chant } from "../data/chants";
+import { readIdols, readChecked, saveFailed } from "./saved";
 
 // localStorage keys keep the legacy "fandrop_" prefix so existing installs keep
 // their groups, checklist, chants and saved concert across the v2 upgrade.
@@ -13,8 +14,9 @@ export const KEYS = {
 } as const;
 
 // Writes never throw (private mode / blocked storage) — the in-memory state still updates.
+// A failed write is reported once per session (saved.ts), so changes are not lost without a word.
 export const save = (key: string, value: unknown): void => {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { saveFailed(key); }
 };
 export const remove = (key: string): void => {
   try { localStorage.removeItem(key); } catch { /* storage blocked */ }
@@ -30,14 +32,10 @@ export interface SavedConcert {
   idol: string; date: string; city?: string; venue?: string;
 }
 
-export const loadIdols = (): string[] => {
-  try { return JSON.parse(localStorage.getItem(KEYS.idols) || '["bts","bp"]'); }
-  catch { return ["bts", "bp"]; }
-};
-export const loadChecked = (): Record<string, boolean> => {
-  try { return JSON.parse(localStorage.getItem(KEYS.checked) || "{}"); }
-  catch { return {}; }
-};
+// Both check what they read (saved.ts): a stored value of the wrong shape used to crash the app on every start.
+const stored = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+export const loadIdols = (): string[] => readIdols(stored(KEYS.idols));
+export const loadChecked = (): Record<string, boolean> => readChecked(stored(KEYS.checked));
 // The user's saved chant set. First run (key absent) → pre-seed with the curated
 // library chants so "My Chants" isn't empty out of the box.
 export const loadChants = (): Chant[] => {

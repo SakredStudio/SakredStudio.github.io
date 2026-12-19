@@ -16,6 +16,10 @@ const fani = join(here, "fandrop-ai");
 
 function wrangler(step, cwd, args, input) {
   console.log(`\n── ${step}\n   npx wrangler ${args.join(" ")}`);
+  // NOTE (review of 2026-12-18, finding C4): `npx --yes wrangler` downloads whatever wrangler is newest at
+  // that moment, so two deploys a week apart can run two different tools. To fix the version, add wrangler
+  // to devDependencies at ONE exact version (for example the 4.x the studio's other Workers use) and call
+  // `npx wrangler` here. That changes package.json and package-lock.json, so it is left for the owner.
   // One command string (not an args array) with shell:true: works on Windows, no DEP0190 warning.
   const r = spawnSync(`npx --yes wrangler ${args.join(" ")}`, {
     cwd, shell: true, input,

@@ -9,7 +9,7 @@ npm run build      # tsc + vite build → dist/
 ```
 
 No env vars. All AI calls go through the Cloudflare Worker in `src/lib/ai.ts`
-(origin allowlist, per-IP rate limit, model allowlist); no key ships in the bundle.
+(`worker/fandrop-ai`: one fixed model, its own prompts, a size limit, per-IP rate limit, a daily cap that fails closed); no key ships in the bundle. The app sends only `kind` ("fani" or "chant") and the last 10 messages.
 
 ## Tech Stack
 - Vite 5 + React 18 + TypeScript (strict). Node 26 on the dev PC, no Python (write scripts in Node).

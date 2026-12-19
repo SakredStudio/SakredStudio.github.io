@@ -1,8 +1,16 @@
-const CACHE_NAME = 'swaiyu-v4';
+const CACHE_NAME = 'swaiyu-v5';
 const ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+  // The app's own script and style files are saved too (their names change with every build, so they are read from
+  // the start page). The old cache is deleted on activate and the first page load is over by then: without this,
+  // a phone that opened the app once after an update showed a blank page offline.
+  e.waitUntil(caches.open(CACHE_NAME).then(async (c) => {
+    await c.addAll(ASSETS);
+    const page = await c.match('/');
+    const html = page ? await page.text() : '';
+    await c.addAll([...new Set(html.match(/assets\/[^"'\s]+\.(?:js|css)/g) || [])].map((p) => '/' + p));
+  }));
   self.skipWaiting();
 });
 
@@ -27,8 +35,14 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.mode === 'navigate') {                       // HTML: network-first, offline-fallback to cached shell
     e.respondWith(
-      fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE_NAME).then((ch) => ch.put('/', c)); return r; })
-        .catch(() => caches.match('/'))
+      fetch(e.request).then((r) => {
+        // Save the offline copy only when this really was the app's start page and it loaded properly. Saving
+        // every navigation under '/' let the privacy page, or GitHub's 404 page, replace the app offline.
+        if (r && r.status === 200 && (url.pathname === '/' || url.pathname === '/index.html')) {
+          const c = r.clone(); caches.open(CACHE_NAME).then((ch) => ch.put('/', c));
+        }
+        return r;
+      }).catch(() => caches.match('/'))
     );
     return;
   }

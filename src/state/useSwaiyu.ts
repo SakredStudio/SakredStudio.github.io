@@ -11,7 +11,8 @@ import { fetchDrops } from "../lib/drops";
 import { GO_BASE_URL, probeGoWorker, subscribeGoWorker } from "../lib/affiliate";
 import { FULL_CATALOG, CATALOG_BY_ID, customRegistry, registerCustom, getIdol, loadCustomGroups } from "../lib/groups";
 import { KEYS, save, remove, has, loadIdols, loadChecked, loadChants, loadSavedEvent, loadFanCard, type SavedConcert } from "../lib/storage";
-import { askWorker, isFaniResting, FANI_RESTING_MSG, FANI_SYSTEM, CHANT_SYSTEM, type ChatMessage } from "../lib/ai";
+import { onSaveFailure } from "../lib/saved";
+import { askWorker, isFaniResting, FANI_RESTING_MSG, type ChatMessage } from "../lib/ai";
 
 export type TabId = "home" | "concerts" | "fani" | "me";
 export type AiMode = "idle" | "loading" | "done";
@@ -77,6 +78,16 @@ export function useSwaiyu() {
     track(`theme_set_${name}`);
   };
 
+  const pushToast = useCallback((msg: string) => {
+    const id = Date.now();
+    setToasts(t => [...t, {id, msg}]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 2600);
+  }, []);
+
+  // One notice per session when the phone refuses a save (storage full or blocked).
+  // Registered before the Fan Card effect below, which saves as soon as the app starts.
+  useEffect(() => onSaveFailure(() => pushToast("Couldn't save on this device. Free up space or leave private mode, or your changes may be gone next time.")), [pushToast]);
+
   // Fan Card — persisted as one record (swaiyu_fancard) so the card survives a reload.
   const [fc] = useState(loadFanCard);
   const [fanName, setFanName] = useState(fc?.name ?? "");
@@ -86,12 +97,6 @@ export function useSwaiyu() {
   useEffect(() => {
     save(KEYS.fancard, { name: fanName, bias: fanBias, since: fanSince, photo: fanPhoto });
   }, [fanName, fanBias, fanSince, fanPhoto]);
-
-  const pushToast = useCallback((msg: string) => {
-    const id = Date.now();
-    setToasts(t => [...t, {id, msg}]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 2600);
-  }, []);
 
   const toggleCheck = (key: string) => {
     setCheckedItems(c => {
@@ -203,7 +208,7 @@ export function useSwaiyu() {
     setAiMode("loading");
     try {
       const hist: ChatMessage[] = [...aiMessages, {role: "user", content: userMsg}];
-      const reply = (await askWorker(FANI_SYSTEM(), hist)) || "Sorry, I couldn't find an answer — try rephrasing! 💜";
+      const reply = (await askWorker("fani", hist)) || "Sorry, I couldn't find an answer — try rephrasing! 💜";
       setAiMessages(m => [...m, {role: "assistant", content: reply}]);
     } catch (e) {
       const msg = isFaniResting(e) ? FANI_RESTING_MSG : "Oops, something went wrong. Check your connection and try again! 💜";
@@ -220,7 +225,7 @@ export function useSwaiyu() {
     setChantMode("loading");
     const songName = (song ?? "").trim();
     try {
-      const text = await askWorker(CHANT_SYSTEM, [{role: "user", content: songName
+      const text = await askWorker("chant", [{role: "user", content: songName
         ? `Write a fanchant guide for ${g.name} — the song "${songName}".`
         : `Write a general fanchant guide for ${g.name} (member-name chant order + their most chant-heavy title track).`}]);
       if (!text.trim()) throw new Error("empty");
