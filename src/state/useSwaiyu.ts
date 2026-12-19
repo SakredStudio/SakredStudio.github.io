@@ -11,6 +11,7 @@ import { fetchDrops } from "../lib/drops";
 import { GO_BASE_URL, probeGoWorker, subscribeGoWorker } from "../lib/affiliate";
 import { FULL_CATALOG, CATALOG_BY_ID, customRegistry, registerCustom, getIdol, loadCustomGroups } from "../lib/groups";
 import { KEYS, save, remove, has, loadIdols, loadChecked, loadChants, loadSavedEvent, loadFanCard, type SavedConcert } from "../lib/storage";
+import { onSaveFailure } from "../lib/saved";
 import { askWorker, isFaniResting, FANI_RESTING_MSG, type ChatMessage } from "../lib/ai";
 
 export type TabId = "home" | "concerts" | "fani" | "me";
@@ -92,6 +93,9 @@ export function useSwaiyu() {
     setToasts(t => [...t, {id, msg}]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 2600);
   }, []);
+
+  // One notice per session when the phone refuses a save (storage full or blocked).
+  useEffect(() => onSaveFailure(() => pushToast("Couldn't save on this device. Free up space or leave private mode, or your changes may be gone next time.")), [pushToast]);
 
   const toggleCheck = (key: string) => {
     setCheckedItems(c => {
