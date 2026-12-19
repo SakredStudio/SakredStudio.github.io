@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swaiyu-v4';
+const CACHE_NAME = 'swaiyu-v5';
 const ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png'];
 
 self.addEventListener('install', (e) => {
@@ -27,8 +27,14 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.mode === 'navigate') {                       // HTML: network-first, offline-fallback to cached shell
     e.respondWith(
-      fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE_NAME).then((ch) => ch.put('/', c)); return r; })
-        .catch(() => caches.match('/'))
+      fetch(e.request).then((r) => {
+        // Save the offline copy only when this really was the app's start page and it loaded properly. Saving
+        // every navigation under '/' let the privacy page, or GitHub's 404 page, replace the app offline.
+        if (r && r.status === 200 && (url.pathname === '/' || url.pathname === '/index.html')) {
+          const c = r.clone(); caches.open(CACHE_NAME).then((ch) => ch.put('/', c));
+        }
+        return r;
+      }).catch(() => caches.match('/'))
     );
     return;
   }
